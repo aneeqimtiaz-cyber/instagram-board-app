@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Instagram Board</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%224%22 fill=%22%231d2433%22/%3E%3Crect x=%223%22 y=%223%22 width=%2210%22 height=%2210%22 rx=%223%22 fill=%22none%22 stroke=%22%23e4572e%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%228%22 cy=%228%22 r=%222.2%22 fill=%22none%22 stroke=%22%23f5b82e%22 stroke-width=%221.6%22/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f7f3ec;
+    --panel: #fffdf9;
+    --ink: #1d2433;
+    --muted: #6b7280;
+    --line: #e6dfd3;
+    --ideas: #f5b82e;
+    --scripting: #ef7d32;
+    --scriptreview: #e4572e;
+    --record: #c2417a;
+    --editing: #8a5cd0;
+    --finalreview: #5b8def;
+    --ready: #2e9e8f;
+    --posted: #5aa06b;
+    --parked: #9aa1ad;
+    --accent: #1d2433;
+    --add: #fff1c2;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(29,36,51,.06), 0 2px 8px rgba(29,36,51,.05);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    background-image: radial-gradient(rgba(29,36,51,.07) 1px, transparent 1px);
+    background-size: 18px 18px;
+    color: var(--ink); font-size: 14px; line-height: 1.45;
+    display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 14px 20px; border-bottom: 1px solid var(--line);
+    background: rgba(255,253,249,.92); backdrop-filter: blur(6px);
+    position: sticky; top: 0; z-index: 5;
+  }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  header .spacer { flex: 1; }
+  .status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--parked); }
+  .dot.ok { background: var(--posted); }
+  .dot.busy { background: var(--ideas); }
+  .dot.err { background: #d9534f; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); padding: 7px 12px; min-height: 34px;
+  }
+  button:hover { border-color: #cfc6b8; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, .card:focus-visible { outline: 2px solid #5b8def; outline-offset: 2px; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:hover { opacity: .9; }
+  button.danger { color: #b42318; }
+  button.small { padding: 4px 9px; font-size: 12px; min-height: 28px; }
+  .banner { margin: 12px 20px 0; padding: 10px 14px; border-radius: 10px; background: #fff7e0; border: 1px solid #f1dfa6; font-size: 13px; }
+  .banner[hidden] { display: none; }
+  main {
+    flex: 1; display: grid; grid-template-columns: repeat(9, minmax(230px, 1fr));
+    gap: 14px; padding: 16px 20px 24px; overflow-x: auto; align-items: start;
+  }
+  .col {
+    background: rgba(255,253,249,.75); border: 1px solid var(--line); border-radius: var(--radius);
+    display: flex; flex-direction: column; min-height: 240px; max-height: calc(100vh - 120px);
+  }
+  .col-head {
+    display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .col-head h2 { font-size: 14px; margin: 0; white-space: nowrap; }
+  .col-head .count { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 999px; padding: 0 8px; }
+  .col-head .hint { font-size: 11px; color: var(--muted); flex-basis: 100%; }
+  .col-head .you { font-size: 10.5px; font-weight: 600; color: #8a2b52; background: #fbe7ef; border: 1px solid #f2c8d8; border-radius: 999px; padding: 0 7px; }
+  .col-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; flex: 1; }
+  .col.drop .col-body { background: rgba(91,141,239,.07); outline: 2px dashed rgba(91,141,239,.45); outline-offset: -6px; border-radius: 0 0 var(--radius) var(--radius); }
+  .empty { color: var(--muted); font-size: 12px; text-align: center; padding: 18px 8px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    box-shadow: var(--shadow); cursor: grab; border-left: 3px solid var(--c);
+  }
+  .card:hover { border-color: #d6cdbf; }
+  .card.dragging { opacity: .45; }
+  .card .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--bg); color: #4b5563; border: 1px solid var(--line); white-space: nowrap; }
+  .tag.reel { background: #fdeef0; border-color: #f4cdd3; color: #9b2c3a; font-weight: 600; }
+  .tag.carousel { background: #f1ecfb; border-color: #dcd0f3; color: #5b3a9b; font-weight: 600; }
+  .tag.me { background: #eef3ff; border-color: #d6e0fb; }
+  .tag.final { background: #eef7f0; border-color: #cfe6d5; color: #2f6b3e; font-weight: 600; }
+  .tag.busy { background: #fff3e0; border-color: #f3d3a6; color: #8a4b00; }
+  .tag.score { background: #eef7f0; border-color: #cfe6d5; color: #2f6b3e; }
+  .tag.stale { background: #fdecea; border-color: #f5c6c1; color: #9b2c22; }
+  .card .title { font-weight: 600; font-size: 13.5px; margin: 0 0 4px; }
+  .card .angle { color: #4b5563; font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .card .foot { color: var(--muted); font-size: 11px; margin-top: 8px; display: flex; justify-content: space-between; gap: 8px; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(29,36,51,.35); display: none; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto; z-index: 20; }
+  .overlay.open { display: flex; }
+  .modal { background: var(--panel); border-radius: 14px; width: min(780px, 100%); padding: 22px 24px; box-shadow: 0 20px 60px rgba(29,36,51,.25); border: 1px solid var(--line); }
+  .modal h3 { margin: 0 0 6px; font-size: 18px; }
+  .modal .meta { color: var(--muted); font-size: 12px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .modal section { margin-top: 16px; }
+  .modal section > label, .modal .lbl { display: block; font-size: 12px; font-weight: 600; color: #4b5563; margin-bottom: 6px; }
+  .modal p { margin: 0 0 8px; }
+  .modal a { color: #2f5fd0; word-break: break-word; }
+  .modal ul { margin: 0; padding-left: 18px; }
+  input[type=text], input[type=url], input[type=password], textarea, select {
+    width: 100%; font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink);
+  }
+  @media (min-width: 761px) { input[type=text], input[type=url], input[type=password], textarea, select { font-size: 14px; } }
+  textarea { min-height: 80px; resize: vertical; }
+  textarea.final { min-height: 260px; font-size: 13.5px; line-height: 1.5; background: #fffef8; }
+  .option { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: #fff; }
+  .option .ohead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .option .ohead strong { font-size: 13px; }
+  .option .ohead .spacer { flex: 1; }
+  .option .text { white-space: pre-wrap; font-size: 13.5px; }
+  .add { background: var(--add); border-radius: 4px; padding: 0 3px; font-weight: 600; }
+  .media { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
+  .actions .spacer { flex: 1; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 9px 14px; border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; max-width: 90vw; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 760px) {
+    main { grid-template-columns: repeat(9, 82vw); scroll-snap-type: x mandatory; }
+    .col { scroll-snap-align: start; }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    header { padding: 12px 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Instagram Board</h1>
+    <div class="sub">Scout researches · Scribe writes · Cutter edits Reels · Designer builds carousels · You approve and post</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="status" id="status"><span class="dot" id="statusDot"></span><span id="statusText">Loading…</span></div>
+  <button id="btnAdd" class="primary">+ Add idea</button>
+  <button id="btnRefresh">Refresh</button>
+  <button id="btnSettings">Settings</button>
+</header>
+<div class="banner" id="banner" hidden></div>
+<main id="board"></main>
+
+<div class="overlay" id="overlay"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- Columns ----------
+  // you: true marks the columns where it's your turn.
+  const COLUMNS = [
+    { id: "ideas",         name: "Ideas",         color: "var(--ideas)",        hint: "From Scout and you" },
+    { id: "scripting",     name: "Scripting",     color: "var(--scripting)",    hint: "Drag an idea here and Scribe writes it" },
+    { id: "script_review", name: "Script review", color: "var(--scriptreview)", hint: "Pick an option, edit, approve", you: true },
+    { id: "to_record",     name: "To record",     color: "var(--record)",       hint: "Record it, then add the video link", you: true },
+    { id: "editing",       name: "Editing",       color: "var(--editing)",      hint: "Cutter edits Reels · Designer builds carousels" },
+    { id: "final_review",  name: "Final review",  color: "var(--finalreview)",  hint: "Check the finished post", you: true },
+    { id: "ready",         name: "Ready to post", color: "var(--ready)",        hint: "Approved. Post it when you can" },
+    { id: "posted",        name: "Posted",        color: "var(--posted)",       hint: "Live on Instagram" },
+    { id: "parked",        name: "Parked",        color: "var(--parked)",       hint: "Not now, with a reason" },
+  ];
+  const COL = Object.fromEntries(COLUMNS.map(c => [c.id, c]));
+  const WHO = { scout: "Scout", scribe: "Scribe", cutter: "Cutter", designer: "Designer", producer: "Producer", analyst: "Analyst", me: "me", setup: "setup" };
+  const who = x => WHO[x] || x || "?";
+  const FORMAT_LABEL = { reel: "Reel", carousel: "Carousel" };
+  const PILLAR_LABEL = { builds: "Build", handoff: "Task to hand off", "before-after": "Before/after", teardown: "Teardown", myths: "Mistakes & myths", "behind-scenes": "Behind the scenes" };
+  const BUYER_LABEL = { saas: "SaaS", ecommerce: "Ecommerce", "small-business": "Small business", all: "All buyers" };
+
+  // ---------- Settings & storage ----------
+  const SETTINGS_KEY = "igb_settings_v1";
+  const LOCAL_BOARD_KEY = "igb_local_board_v1";
+  function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+  function safeSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
+  function loadSettings() { try { return JSON.parse(safeGet(SETTINGS_KEY) || "{}"); } catch { return {}; } }
+  let settings = loadSettings();
+  if (!settings.owner) settings.owner = "aneeqimtiaz-cyber";
+  if (!settings.repo) settings.repo = "instagram-content-board";
+  if (!settings.branch) settings.branch = "main";
+  if (!settings.path) settings.path = "board.json";
+
+  const mode = () => (settings.owner && settings.repo && settings.token) ? "github" : "local";
+
+  function b64encode(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = ""; const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    return btoa(bin);
+  }
+  function b64decode(b64) {
+    const bin = atob(b64.replace(/\s/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  const api = {
+    url() {
+      const { owner, repo, path } = settings;
+      return `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
+    },
+    headers() { return { "Accept": "application/vnd.github+json", "Authorization": `Bearer ${settings.token}`, "X-GitHub-Api-Version": "2022-11-28" }; },
+    async read() {
+      const res = await fetch(`${this.url()}?ref=${encodeURIComponent(settings.branch)}&t=${Date.now()}`, { headers: this.headers(), cache: "no-store" });
+      if (res.status === 404) return { board: emptyBoard(), sha: null };
+      if (!res.ok) throw new Error(`GitHub read failed (${res.status}). Check the repo name and token in Settings.`);
+      const j = await res.json();
+      return { board: normalize(JSON.parse(b64decode(j.content))), sha: j.sha };
+    },
+    async write(b, sha, message) {
+      const body = { message, content: b64encode(JSON.stringify(b, null, 2) + "\n"), branch: settings.branch };
+      if (sha) body.sha = sha;
+      const res = await fetch(this.url(), { method: "PUT", headers: { ...this.headers(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (res.status === 409 || res.status === 422) { const e = new Error("conflict"); e.conflict = true; throw e; }
+      if (!res.ok) throw new Error(`GitHub save failed (${res.status}). The token may need "Contents: Read and write" access.`);
+      return (await res.json()).content.sha;
+    },
+  };
+
+  function emptyBoard() { return { version: 1, updated: new Date().toISOString(), cards: [] }; }
+  function normalize(b) {
+    b = b && typeof b === "object" ? b : emptyBoard();
+    if (!Array.isArray(b.cards)) b.cards = [];
+    b.cards.forEach(c => {
+      if (!COL[c.column]) c.column = "ideas";
+      c.sources = Array.isArray(c.sources) ? c.sources : [];
+      c.options = Array.isArray(c.options) ? c.options : [];
+      c.hooks = Array.isArray(c.hooks) ? c.hooks : [];
+      c.history = Array.isArray(c.history) ? c.history : [];
+    });
+    return b;
+  }
+
+  // ---------- State ----------
+  let board = emptyBoard();
+  let saving = false;
+
+  async function load() {
+    setStatus("busy", "Loading…");
+    try {
+      if (mode() === "github") {
+        board = (await api.read()).board;
+        setStatus("ok", `Synced with ${settings.owner}/${settings.repo}`);
+      } else {
+        const saved = safeGet(LOCAL_BOARD_KEY);
+        board = normalize(saved ? JSON.parse(saved) : sampleBoard());
+        setStatus("", "Demo mode");
+      }
+    } catch (e) { setStatus("err", "Could not load"); toast(e.message); }
+    renderBanner(); render();
+  }
+
+  // Apply a change. In GitHub mode, always re-read first so agent updates are never overwritten.
+  async function mutate(label, fn) {
+    if (mode() === "local") {
+      fn(board); board.updated = new Date().toISOString();
+      safeSet(LOCAL_BOARD_KEY, JSON.stringify(board)); render(); return;
+    }
+    const preview = structuredClone(board); fn(preview); board = preview; render();
+    if (saving) await waitForSave();
+    saving = true; setStatus("busy", "Saving…");
+    try {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const fresh = await api.read();
+        fn(fresh.board); fresh.board.updated = new Date().toISOString();
+        try {
+          await api.write(fresh.board, fresh.sha, `Board: ${label}`);
+          board = fresh.board; render(); setStatus("ok", "Saved"); return;
+        } catch (e) { if (!e.conflict) throw e; }
+      }
+      throw new Error("Someone else was saving at the same time. Press Refresh and try again.");
+    } catch (e) { setStatus("err", "Save failed"); toast(e.message); }
+    finally { saving = false; }
+  }
+  const waitForSave = () => new Promise(r => { const t = setInterval(() => { if (!saving) { clearInterval(t); r(); } }, 120); });
+
+  const findCard = (b, id) => b.cards.find(c => c.id === id);
+  function stamp(c, what) { c.updated = new Date().toISOString(); c.history.push({ at: c.updated, by: "me", what }); }
+  const uid = () => "c_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+  // ---------- Rendering ----------
+  const boardEl = document.getElementById("board");
+  function render() {
+    boardEl.innerHTML = "";
+    for (const col of COLUMNS) {
+      const cards = board.cards.filter(c => c.column === col.id)
+        .sort((a, b) => (b.updated || b.created || "").localeCompare(a.updated || a.created || ""));
+      const colEl = el("section", { class: "col", "data-col": col.id, style: `--c:${col.color}` });
+      const head = el("div", { class: "col-head" },
+        el("h2", {}, col.name), el("span", { class: "count" }, String(cards.length)),
+        col.you ? el("span", { class: "you" }, "Your turn") : "",
+        el("span", { class: "hint" }, col.hint));
+      const body = el("div", { class: "col-body" });
+      if (!cards.length) body.append(el("div", { class: "empty" }, "Nothing here yet"));
+      cards.forEach(c => body.append(cardEl(c, col)));
+      colEl.append(head, body);
+      wireDrop(colEl);
+      boardEl.append(colEl);
+    }
+  }
+
+  const isExpired = c => c.column === "ideas" && c.expires && new Date(c.expires) < new Date();
+  const openReq = r => r && !r.done;
+
+  function cardEl(c, col) {
+    const tags = el("div", { class: "row" });
+    if (c.format) tags.append(el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format));
+    if (c.pillar) tags.append(el("span", { class: "tag" }, PILLAR_LABEL[c.pillar] || c.pillar));
+    if (c.buyer) tags.append(el("span", { class: "tag" }, BUYER_LABEL[c.buyer] || c.buyer));
+    if (typeof c.score === "number") tags.append(el("span", { class: "tag score" }, `Score ${c.score}/10`));
+    if (c.options.length) tags.append(el("span", { class: "tag" }, `${c.options.length} options`));
+    if (c.final_script && c.final_script.trim()) tags.append(el("span", { class: "tag final" }, "Final script ✓"));
+    if (c.media && c.media.status === "ready") tags.append(el("span", { class: "tag final" }, c.format === "carousel" ? "Slides ready" : "Video ready"));
+    if (openReq(c.rewrite_request)) tags.append(el("span", { class: "tag busy" }, "Rewrite requested"));
+    if (openReq(c.edit_request)) tags.append(el("span", { class: "tag busy" }, "Redo requested"));
+    if (c.added_by === "me") tags.append(el("span", { class: "tag me" }, "Added by me"));
+    if (c.claimed_by && c.claimed_at && (Date.now() - new Date(c.claimed_at)) < 2 * 3600e3) tags.append(el("span", { class: "tag busy" }, `${who(c.claimed_by)} is working on it`));
+    if (c.needs_you) tags.append(el("span", { class: "tag stale" }, "Needs you"));
+    if (isExpired(c)) tags.append(el("span", { class: "tag stale" }, "Expired"));
+    const node = el("article", { class: "card", draggable: "true", "data-id": c.id, style: `--c:${col.color}`, tabindex: "0" },
+      tags,
+      el("p", { class: "title" }, c.title || "(untitled)"),
+      c.hook ? el("div", { class: "angle" }, `Hook: ${c.hook}`) : (c.angle ? el("div", { class: "angle" }, c.angle) : ""),
+      el("div", { class: "foot" },
+        el("span", {}, c.sources[0] ? domain(c.sources[0].url) : `by ${who(c.added_by)}`),
+        el("span", {}, shortDate(c.updated || c.created))));
+    node.addEventListener("click", () => openCard(c.id));
+    node.addEventListener("keydown", e => { if (e.key === "Enter") openCard(c.id); });
+    node.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", c.id); e.dataTransfer.effectAllowed = "move"; node.classList.add("dragging"); });
+    node.addEventListener("dragend", () => node.classList.remove("dragging"));
+    return node;
+  }
+
+  function wireDrop(colEl) {
+    colEl.addEventListener("dragover", e => { e.preventDefault(); colEl.classList.add("drop"); });
+    colEl.addEventListener("dragleave", e => { if (!colEl.contains(e.relatedTarget)) colEl.classList.remove("drop"); });
+    colEl.addEventListener("drop", e => {
+      e.preventDefault(); colEl.classList.remove("drop");
+      moveCard(e.dataTransfer.getData("text/plain"), colEl.dataset.col);
+    });
+  }
+
+  // ---------- Move rules ----------
+  // Some moves need something from you first. These return the reason, or "".
+  const needsRewriteNote = (c, to) => to === "scripting" && c.column !== "scripting" && c.options.length > 0;
+  const needsRedoNote = (c, to) => to === "editing" && (c.column === "final_review" || c.column === "ready") && c.media && c.media.status === "ready";
+  const needsVideoLink = (c, to, link) => to === "editing" && c.format === "reel" && !(link || c.raw_video_url);
+
+  function applyMove(x, to) {
+    const wasReady = x.column === "ready" || x.column === "posted";
+    x.column = to;
+    if (to === "to_record" && !x.script_approved_on) x.script_approved_on = new Date().toISOString();
+    if ((to === "ready" || to === "posted") && !x.approved_on) x.approved_on = new Date().toISOString();
+    if (wasReady && to !== "ready" && to !== "posted") delete x.approved_on;
+    if (to === "posted" && !x.posted_on) x.posted_on = today();
+    stamp(x, `moved to ${COL[to].name}`);
+  }
+
+  function moveCard(id, to) {
+    const c = findCard(board, id); if (!c || c.column === to) return;
+    if (to === "parked") { openCard(id, { moveTo: "parked" }); return; }
+    if (needsRewriteNote(c, to) || needsRedoNote(c, to) || needsVideoLink(c, to)) { openCard(id, { moveTo: to }); return; }
+    mutate(`move "${(c.title || id).slice(0, 50)}" to ${COL[to].name}`, b => { const x = findCard(b, id); if (x) applyMove(x, to); });
+  }
+
+  // ---------- Card detail ----------
+  const overlay = document.getElementById("overlay");
+  const modal = document.getElementById("modal");
+  let hasUnsaved = () => false;
+  function softClose() {
+    if (hasUnsaved()) { toast("You have unsaved changes. Click Save, or Close to keep them as a draft on this device."); return; }
+    closeModal();
+  }
+  overlay.addEventListener("click", e => { if (e.target === overlay) softClose(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && overlay.classList.contains("open")) softClose(); });
+  function closeModal() { overlay.classList.remove("open"); modal.innerHTML = ""; hasUnsaved = () => false; }
+  const DRAFT_KEY = id => "igb_draft_" + id;
+  function loadDraft(id) { try { return JSON.parse(safeGet(DRAFT_KEY(id)) || "null"); } catch { return null; } }
+  function clearDraft(id) { try { localStorage.removeItem(DRAFT_KEY(id)); } catch {} }
+  function openModal(...children) { modal.innerHTML = ""; modal.append(...children); overlay.classList.add("open"); }
+
+  function openCard(id, opts = {}) {
+    const c = findCard(board, id); if (!c) return;
+    const isCarousel = c.format === "carousel";
+    const meta = el("div", { class: "meta" },
+      el("span", { class: "tag" }, COL[c.column].name),
+      c.format ? el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format) : "",
+      c.pillar ? el("span", { class: "tag" }, PILLAR_LABEL[c.pillar] || c.pillar) : "",
+      c.buyer ? el("span", { class: "tag" }, BUYER_LABEL[c.buyer] || c.buyer) : "",
+      el("span", {}, `Added by ${who(c.added_by)} · ${shortDate(c.created)}`),
+      c.posted_on ? el("span", {}, `· Posted ${c.posted_on}`) : "");
+    const parts = [el("h3", {}, c.title || "(untitled)"), meta];
+
+    if (c.needs_you) parts.push(section("Needs you", el("p", {}, typeof c.needs_you === "string" ? c.needs_you : "The agents tried twice and couldn't finish this one.")));
+    if (typeof c.score === "number") parts.push(section("Why it's worth making", el("p", {}, `${c.score}/10${c.score_reason ? " · " + c.score_reason : ""}`)));
+    if (c.angle) parts.push(section("Angle", el("p", {}, c.angle)));
+    if (c.why_now) parts.push(section("Why now", el("p", {}, c.why_now)));
+    if (c.hooks.length) parts.push(section("Hook ideas", el("ul", {}, ...c.hooks.map(h => el("li", {}, h)))));
+    if (c.sources.length) {
+      const list = el("div", {});
+      c.sources.forEach(s => list.append(el("p", {}, el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.title || s.url))));
+      parts.push(section("Sources", list));
+    }
+    if (c.options.length) {
+      const wrap = el("div", {});
+      c.options.forEach((o, i) => {
+        const copyBtn = el("button", { class: "small" }, "Copy");
+        copyBtn.addEventListener("click", () => copy(o.text || "", copyBtn));
+        wrap.append(el("div", { class: "option" },
+          el("div", { class: "ohead" }, el("strong", {}, `Option ${i + 1}${o.label ? " · " + o.label : ""}`), el("span", { class: "spacer" }), copyBtn),
+          withAddHighlights(o.text || "")));
+      });
+      parts.push(section(isCarousel ? "Slide copy options" : "Script options", wrap));
+      parts.push(el("div", { class: "note" }, "Yellow [ADD: …] spots need your real detail before recording or posting."));
+    }
+    if (c.writer_notes) parts.push(section("Scribe's notes", el("p", {}, c.writer_notes)));
+    if (Array.isArray(c.previous_options) && c.previous_options.length) {
+      const det = el("details", {}, el("summary", { style: "cursor:pointer;color:var(--muted);font-size:12px" }, "Show previous version (before the last rewrite)"));
+      c.previous_options.forEach((o, i) => det.append(el("div", { class: "option", style: "opacity:.75;margin-top:8px" }, el("div", { class: "ohead" }, el("strong", {}, `Old option ${i + 1}${o.label ? " · " + o.label : ""}`)), withAddHighlights(o.text || ""))));
+      parts.push(det);
+    }
+
+    let finalBox = null, captionBox = null;
+    if (c.options.length || c.final_script) {
+      finalBox = el("textarea", { class: "final", placeholder: isCarousel ? "Your final slide copy. One slide per paragraph. Designer builds from this." : "Your final script. This is what you'll say on camera, and Cutter checks the edit against it. Scribe learns from what you kept and changed." });
+      finalBox.value = c.final_script || "";
+      const copyFinal = el("button", { class: "small" }, "Copy");
+      copyFinal.addEventListener("click", () => copy(finalBox.value, copyFinal));
+      const fsec = section(isCarousel ? "Final slide copy" : "Final script", finalBox);
+      fsec.append(el("div", { class: "actions", style: "margin-top:8px" }, el("span", { class: "note", style: "margin:0" }, c.final_script_at ? `Last saved ${shortDate(c.final_script_at)}` : "Not saved yet"), el("span", { class: "spacer" }), copyFinal));
+      parts.push(fsec);
+    }
+    if (c.caption || c.caption_final) {
+      captionBox = el("textarea", { placeholder: "Instagram caption" });
+      captionBox.value = c.caption_final || c.caption || "";
+      const copyCap = el("button", { class: "small" }, "Copy caption");
+      copyCap.addEventListener("click", () => copy(captionBox.value, copyCap));
+      const csec = section("Caption", captionBox);
+      csec.append(el("div", { class: "actions", style: "margin-top:8px" }, el("span", { class: "spacer" }), copyCap));
+      parts.push(csec);
+    }
+
+    // Raw recording link (Reels only)
+    let videoBox = null, videoSec = null;
+    if (!isCarousel) {
+      videoBox = el("input", { type: "url", placeholder: "Google Drive link to your raw recording" });
+      videoBox.value = c.raw_video_url || "";
+      videoSec = section("Raw recording", videoBox);
+      videoSec.append(el("div", { class: "note" }, "Upload the raw video to the \"Instagram Content\" Drive folder, paste the link, then move the card to Editing."));
+      parts.push(videoSec);
+    }
+    const videoAlwaysShown = ["to_record", "editing", "final_review", "ready", "posted"].includes(c.column) || !!c.raw_video_url;
+
+    // Finished post from Cutter or Designer
+    if (c.media) {
+      const m = c.media;
+      const box = el("div", { class: "media" },
+        el("span", { class: "tag " + (m.status === "ready" ? "final" : "stale") }, m.status === "ready" ? "Ready" : m.status === "needs_you" ? "Needs you" : m.status || "?"),
+        m.version ? el("span", { class: "tag" }, `v${m.version}`) : "",
+        m.drive_url ? el("a", { href: m.drive_url, target: "_blank", rel: "noopener noreferrer" }, isCarousel ? "Open the slides" : "Open the video") : "",
+        m.made_at ? el("span", { class: "note", style: "margin:0" }, `Made ${shortDate(m.made_at)}`) : "");
+      parts.push(section(isCarousel ? "Finished slides" : "Finished video", box));
+      if (m.why) parts.push(el("div", { class: "note" }, m.why));
+    }
+
+    const notes = el("textarea", { placeholder: "Feedback for the agents, or your own notes" });
+    notes.value = c.notes || "";
+    parts.push(section("Your notes", notes));
+
+    const parkBox = el("textarea", { placeholder: "Why is this parked? e.g. weak hook, not my take, too salesy" });
+    parkBox.value = c.park_reason || "";
+    const parkSec = section("Park reason (the agents learn from this)", parkBox);
+    parts.push(parkSec);
+
+    const rewriteBox = el("textarea", { placeholder: "What should Scribe change? e.g. stronger hook, shorter, less jargon" });
+    const rewriteSec = section("What should Scribe change? (he rewrites this card)", rewriteBox);
+    parts.push(rewriteSec);
+    if (openReq(c.rewrite_request)) parts.push(section("Rewrite requested", el("p", {}, `${c.rewrite_request.note} · ${shortDate(c.rewrite_request.at)}`)));
+
+    const redoBox = el("textarea", { placeholder: isCarousel ? "What should Designer fix? e.g. text too small on slide 3" : "What should Cutter fix? e.g. captions too fast, cut the second retake at 0:21" });
+    const redoSec = section(isCarousel ? "What should Designer fix?" : "What should Cutter fix?", redoBox);
+    parts.push(redoSec);
+    if (openReq(c.edit_request)) parts.push(section("Redo requested", el("p", {}, `${c.edit_request.note} · ${shortDate(c.edit_request.at)}`)));
+
+    // Unsaved typing is kept in this browser until you click Save.
+    const fields = { final: finalBox, caption: captionBox, notes, rewrite: rewriteBox, redo: redoBox, video: videoBox };
+    const saved = { final: c.final_script || "", caption: c.caption_final || c.caption || "", notes: c.notes || "", rewrite: "", redo: "", video: c.raw_video_url || "" };
+    const draft = loadDraft(id);
+    if (draft) {
+      let restored = false;
+      for (const k of Object.keys(fields)) if (fields[k] && typeof draft[k] === "string" && draft[k] !== saved[k]) { fields[k].value = draft[k]; restored = true; }
+      if (restored) parts.splice(2, 0, el("div", { class: "banner", style: "margin:0 0 8px" }, `Restored your unsaved text from ${new Date(draft.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Click Save to keep it.`));
+      else clearDraft(id);
+    }
+    hasUnsaved = () => Object.keys(fields).some(k => fields[k] && fields[k].value !== saved[k]);
+    let draftTimer;
+    const keepDraft = () => {
+      clearTimeout(draftTimer);
+      draftTimer = setTimeout(() => {
+        if (!hasUnsaved()) { clearDraft(id); return; }
+        const d = { at: new Date().toISOString() };
+        for (const k of Object.keys(fields)) if (fields[k]) d[k] = fields[k].value;
+        safeSet(DRAFT_KEY(id), JSON.stringify(d));
+      }, 400);
+    };
+    for (const k of Object.keys(fields)) if (fields[k]) fields[k].addEventListener("input", keepDraft);
+
+    const moveSel = el("select", { "aria-label": "Move to" });
+    COLUMNS.forEach(col => { const o = el("option", { value: col.id }, col.name); if (col.id === c.column) o.selected = true; moveSel.append(o); });
+    if (opts.moveTo) moveSel.value = opts.moveTo;
+    const showBoxes = () => {
+      const to = moveSel.value;
+      parkSec.style.display = (to === "parked" || c.column === "parked") ? "" : "none";
+      rewriteSec.style.display = needsRewriteNote(c, to) ? "" : "none";
+      redoSec.style.display = needsRedoNote(c, to) ? "" : "none";
+      if (videoSec) videoSec.style.display = (videoAlwaysShown || to === "editing") ? "" : "none";
+    };
+    moveSel.addEventListener("change", showBoxes);
+    showBoxes();
+
+    const save = el("button", { class: "primary" }, "Save");
+    save.addEventListener("click", () => {
+      const to = moveSel.value;
+      const link = videoBox ? videoBox.value.trim() : "";
+      if (to === "parked" && !parkBox.value.trim()) { parkBox.focus(); toast("Add a short reason so the agents can learn from it."); return; }
+      if (needsRewriteNote(c, to) && !rewriteBox.value.trim()) { rewriteBox.focus(); toast("Tell Scribe what to change, so he can rewrite it."); return; }
+      if (needsRedoNote(c, to) && !redoBox.value.trim()) { redoBox.focus(); toast("Say what to fix, so it can be redone."); return; }
+      if (needsVideoLink(c, to, link)) { if (videoBox) videoBox.focus(); toast("Add the link to your raw recording first."); return; }
+      if (link && !/^https?:\/\//i.test(link)) { videoBox.focus(); toast("The video link should start with https://"); return; }
+      const label = to !== c.column ? `move "${(c.title || id).slice(0, 50)}" to ${COL[to].name}` : `update "${(c.title || id).slice(0, 50)}"`;
+      mutate(label, b => {
+        const x = findCard(b, id); if (!x) return;
+        x.notes = notes.value;
+        if (finalBox && finalBox.value !== (x.final_script || "")) { x.final_script = finalBox.value; x.final_script_at = new Date().toISOString(); stamp(x, "edited final script"); }
+        if (captionBox && captionBox.value !== (x.caption_final || x.caption || "")) { x.caption_final = captionBox.value; stamp(x, "edited caption"); }
+        if (videoBox && link !== (x.raw_video_url || "")) { x.raw_video_url = link; stamp(x, "added raw video link"); }
+        if (to === "parked" || x.column === "parked") x.park_reason = parkBox.value;
+        if (needsRewriteNote(x, to)) x.rewrite_request = { note: rewriteBox.value.trim(), at: new Date().toISOString(), done: false };
+        if (needsRedoNote(x, to)) x.edit_request = { note: redoBox.value.trim(), at: new Date().toISOString(), done: false };
+        if (to !== x.column) applyMove(x, to); else stamp(x, "edited notes");
+      });
+      clearDraft(id); closeModal();
+    });
+    const del = el("button", { class: "danger" }, "Delete");
+    let armed = false;
+    del.addEventListener("click", () => {
+      if (!armed) { armed = true; del.textContent = "Click again to delete"; return; }
+      mutate(`delete "${(c.title || id).slice(0, 50)}"`, b => { b.cards = b.cards.filter(x => x.id !== id); });
+      clearDraft(id); closeModal();
+    });
+    const cancel = el("button", {}, "Close"); cancel.addEventListener("click", closeModal);
+    parts.push(el("div", { class: "actions" }, el("span", { class: "lbl", style: "margin:0" }, "Move to"), el("div", { style: "width:170px" }, moveSel), el("span", { class: "spacer" }), del, cancel, save));
+    openModal(...parts);
+    if (opts.moveTo === "parked") parkBox.focus();
+    else if (needsRewriteNote(c, opts.moveTo)) rewriteBox.focus();
+    else if (needsRedoNote(c, opts.moveTo)) redoBox.focus();
+    else if (videoBox && opts.moveTo === "editing") videoBox.focus();
+  }
+
+  const section = (title, body) => el("section", {}, el("label", {}, title), body);
+
+  function withAddHighlights(text) {
+    const div = el("div", { class: "text" });
+    const re = /\[ADD:[^\]]*\]/g; let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) div.append(document.createTextNode(text.slice(last, m.index)));
+      div.append(el("span", { class: "add" }, m[0]));
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) div.append(document.createTextNode(text.slice(last)));
+    return div;
+  }
+
+  async function copy(text, btn) {
+    const was = btn.textContent;
+    try { await navigator.clipboard.writeText(text); }
+    catch { const t = el("textarea", {}); t.value = text; document.body.append(t); t.select(); try { document.execCommand("copy"); } catch {} t.remove(); }
+    btn.textContent = "Copied"; setTimeout(() => (btn.textContent = was), 1400);
+  }
+
+  // ---------- Add idea ----------
+  function selectOf(labels, anyText) {
+    const s = el("select", {}, el("option", { value: "" }, anyText));
+    Object.entries(labels).forEach(([k, v]) => s.append(el("option", { value: k }, v)));
+    return s;
+  }
+  document.getElementById("btnAdd").addEventListener("click", () => {
+    const title = el("input", { type: "text", placeholder: "Short title, e.g. AI writes 50 product descriptions in 5 minutes" });
+    const link = el("input", { type: "url", placeholder: "Link (a Reel, article, tool, anything)" });
+    const angle = el("textarea", { placeholder: "Your take, or why it caught your eye (optional, but it helps Scribe)" });
+    const fmt = selectOf(FORMAT_LABEL, "Reel or carousel");
+    const pillar = selectOf(PILLAR_LABEL, "Any pillar");
+    const buyer = selectOf(BUYER_LABEL, "Any buyer");
+    const add = el("button", { class: "primary" }, "Add to Ideas");
+    add.addEventListener("click", () => {
+      if (!title.value.trim() && !link.value.trim()) { title.focus(); toast("Add a title or a link."); return; }
+      const now = new Date().toISOString();
+      const card = {
+        id: uid(), column: "ideas", added_by: "me",
+        title: title.value.trim() || link.value.trim(), angle: angle.value.trim(),
+        format: fmt.value || "", pillar: pillar.value || "", buyer: buyer.value || "",
+        sources: link.value.trim() ? [{ title: link.value.trim(), url: link.value.trim() }] : [],
+        hooks: [], options: [], notes: "", created: now, updated: now,
+        history: [{ at: now, by: "me", what: "added idea" }],
+      };
+      mutate(`add idea "${card.title.slice(0, 50)}"`, b => { b.cards.push(card); });
+      closeModal();
+    });
+    const cancel = el("button", {}, "Cancel"); cancel.addEventListener("click", closeModal);
+    openModal(el("h3", {}, "Add an idea"),
+      el("div", { class: "meta" }, "Saw something good while scrolling? Drop it here. Scout and Scribe read these too."),
+      section("Title", title), section("Link", link), section("Your take", angle),
+      el("div", { class: "grid3" }, section("Format", fmt), section("Pillar", pillar), section("Buyer", buyer)),
+      el("div", { class: "actions" }, el("span", { class: "spacer" }), cancel, add));
+    title.focus();
+  });
+
+  // ---------- Settings ----------
+  document.getElementById("btnSettings").addEventListener("click", openSettings);
+  function openSettings() {
+    const owner = el("input", { type: "text", placeholder: "your GitHub username" }); owner.value = settings.owner || "";
+    const repo = el("input", { type: "text", placeholder: "instagram-content-board" }); repo.value = settings.repo || "";
+    const branch = el("input", { type: "text" }); branch.value = settings.branch || "main";
+    const token = el("input", { type: "password", placeholder: "github_pat_…", autocomplete: "off" }); token.value = settings.token || "";
+    const save = el("button", { class: "primary" }, "Save and connect");
+    save.addEventListener("click", () => {
+      settings = { ...settings, owner: owner.value.trim(), repo: repo.value.trim(), branch: branch.value.trim() || "main", token: token.value.trim() };
+      if (!safeSet(SETTINGS_KEY, JSON.stringify(settings))) toast("This browser blocked saving settings. You'll need to enter them again next time.");
+      closeModal(); load();
+    });
+    const forget = el("button", { class: "danger" }, "Forget token on this device");
+    forget.addEventListener("click", () => { settings.token = ""; safeSet(SETTINGS_KEY, JSON.stringify(settings)); closeModal(); load(); });
+    const cancel = el("button", {}, "Cancel"); cancel.addEventListener("click", closeModal);
+    openModal(el("h3", {}, "Settings"),
+      el("div", { class: "meta" }, "Connect the board to your GitHub repo so your moves save and the agents see them."),
+      el("div", { class: "grid2" }, section("GitHub username", owner), section("Repo name", repo)),
+      section("Branch", branch), section("GitHub token", token),
+      el("div", { class: "note" }, "Use a fine-grained token with access to this one repo only, and \"Contents: Read and write\" permission. It's stored only in this browser on this device, never in the repo."),
+      el("div", { class: "actions" }, forget, el("span", { class: "spacer" }), cancel, save));
+  }
+  document.getElementById("btnRefresh").addEventListener("click", load);
+
+  // ---------- Helpers ----------
+  function el(tag, attrs = {}, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) { if (v === undefined || v === null || v === false) continue; n.setAttribute(k, v === true ? "" : v); }
+    for (const k of kids) { if (k === "" || k == null) continue; n.append(k instanceof Node ? k : document.createTextNode(String(k))); }
+    return n;
+  }
+  function domain(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } }
+  function shortDate(iso) { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }); }
+  function setStatus(kind, text) { document.getElementById("statusDot").className = "dot " + (kind || ""); document.getElementById("statusText").textContent = text; }
+  let toastTimer;
+  function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3800); }
+  function renderBanner() {
+    const b = document.getElementById("banner");
+    if (mode() === "github") { b.hidden = true; return; }
+    b.hidden = false; b.innerHTML = "";
+    const btn = el("button", { class: "small", style: "margin-left:8px" }, "Open settings"); btn.addEventListener("click", openSettings);
+    b.append("Demo mode with sample cards: changes stay in this browser only. Connect your GitHub token to use the real board.", btn);
+  }
+
+  function sampleBoard() {
+    const now = Date.now(); const d = n => new Date(now - n * 864e5).toISOString();
+    return { version: 1, updated: d(0), cards: [
+      { id: "s1", column: "ideas", added_by: "scout", format: "reel", pillar: "builds", buyer: "ecommerce", score: 8,
+        title: "Sample: AI writes product descriptions from a photo", angle: "Test the tool on a real product and show the result side by side.",
+        why_now: "Sample card. Real ideas arrive from Scout.", hooks: ["I gave AI one product photo. Here's what it wrote.", "Stop writing product descriptions by hand."],
+        sources: [{ title: "Example source", url: "https://example.com" }], options: [], created: d(1), updated: d(1), history: [] },
+      { id: "s2", column: "script_review", added_by: "scribe", format: "reel", pillar: "handoff", buyer: "small-business",
+        title: "Sample: 3 marketing jobs to stop doing by hand", hook: "If you still do these 3 things by hand, you're paying for it.",
+        options: [
+          { label: "Fast list", text: "If you still do these 3 things by hand, you're paying for it.\n\n1. Writing every caption from scratch\n2. Replying to the same 5 questions in DMs\n3. Building the weekly report\n\n[ADD: one real example from your own work]\n\nSend this to the person who does these at your company." },
+          { label: "Story", text: "Last month I timed myself. [ADD: real number] hours on work AI can do.\n\nHere are the 3 I handed off first..." },
+        ], caption: "3 jobs I'd hand to AI first. Comment AI and I'll send you the setup.", writer_notes: "Sample card. I'd pick option 1, it's tighter.",
+        sources: [], created: d(0), updated: d(0), history: [] },
+    ] };
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
