@@ -422,7 +422,7 @@
     if (c.angle) parts.push(section("Angle", el("p", {}, c.angle)));
     if (c.why_now) parts.push(section("Why now", el("p", {}, c.why_now)));
     if (c.visual) parts.push(section("On-screen animation idea", el("p", {}, c.visual)));
-    if (c.suggestion) parts.push(section("Scout's suggestion: your call (reply \"agree\" or your own in Your notes)", el("div", { class: "prep" }, c.suggestion)));
+    if (c.suggestion) parts.push(section("Scout's suggestion: your call (reply \"agree\" or your own in Your notes)", el("div", { class: "prep", style: "white-space:pre-wrap" }, c.suggestion)));
     if (c.hooks.length) parts.push(section("Scout's early hook ideas", el("ul", {}, ...c.hooks.map(h => el("li", {}, h)))));
     if (Array.isArray(c.key_facts) && c.key_facts.length) parts.push(section("Key facts", el("ul", {}, ...c.key_facts.map(f => el("li", {}, typeof f === "string" ? f : (f.fact || JSON.stringify(f)))))));
     if (c.news_date) parts.push(el("div", { class: "note" }, `News date: ${c.news_date}`));
