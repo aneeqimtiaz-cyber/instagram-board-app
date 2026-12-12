@@ -475,7 +475,14 @@
         copyBtn.addEventListener("click", () => copy(o.text || "", copyBtn));
         wrap.append(el("div", { class: "option" },
           el("div", { class: "ohead" }, el("strong", {}, `Option ${i + 1}${o.label ? " · " + o.label : ""}`), el("span", { class: "spacer" }), copyBtn),
-          withAddHighlights(o.text || "")));
+          withAddHighlights(o.text || ""),
+          (() => {
+            const hs = (c.hook_options || [])[i] || [];
+            if (!hs.length) return "";
+            const d = el("details", { style: "margin-top:8px" }, el("summary", {}, `Other hooks for option ${i + 1} (${hs.length})`));
+            hs.forEach(h => d.append(el("div", { style: "margin:4px 0" }, h)));
+            return d;
+          })()));
       });
       parts.push(section(isCarousel ? "Slide copy options" : "Script options", wrap));
       parts.push(el("div", { class: "note" }, "Yellow [ADD: …] spots need your real detail before recording or posting."));
