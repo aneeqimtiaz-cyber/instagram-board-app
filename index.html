@@ -329,7 +329,7 @@
     if (c.idea_type) tags.append(el("span", { class: "tag type-" + c.idea_type }, TYPE_LABEL[c.idea_type] || c.idea_type));
     if (c.pillar) tags.append(el("span", { class: "tag" }, PILLAR_LABEL[c.pillar] || c.pillar));
     if (c.buyer) tags.append(el("span", { class: "tag" }, BUYER_LABEL[c.buyer] || c.buyer));
-    if (c.prep) tags.append(el("span", { class: "tag busy" }, "Prep first"));
+    if (c.suggestion) tags.append(el("span", { class: "tag busy" }, "Your call"));
     if (typeof c.score === "number") tags.append(el("span", { class: "tag score" }, `Score ${c.score}/10`));
     if (c.options.length) tags.append(el("span", { class: "tag" }, `${c.options.length} options`));
     if (c.final_script && c.final_script.trim()) tags.append(el("span", { class: "tag final" }, "Final script ✓"));
@@ -422,7 +422,7 @@
     if (c.angle) parts.push(section("Angle", el("p", {}, c.angle)));
     if (c.why_now) parts.push(section("Why now", el("p", {}, c.why_now)));
     if (c.visual) parts.push(section("On-screen animation idea", el("p", {}, c.visual)));
-    if (c.prep) parts.push(section("Before you record", el("div", { class: "prep" }, c.prep)));
+    if (c.suggestion) parts.push(section("Scout's suggestion: your call (reply \"agree\" or your own in Your notes)", el("div", { class: "prep" }, c.suggestion)));
     if (c.hooks.length) parts.push(section("Scout's early hook ideas", el("ul", {}, ...c.hooks.map(h => el("li", {}, h)))));
     if (Array.isArray(c.key_facts) && c.key_facts.length) parts.push(section("Key facts", el("ul", {}, ...c.key_facts.map(f => el("li", {}, typeof f === "string" ? f : (f.fact || JSON.stringify(f)))))));
     if (c.news_date) parts.push(el("div", { class: "note" }, `News date: ${c.news_date}`));
@@ -498,7 +498,7 @@
     ctaKey.value = c.cta_keyword || "";
     const ctaGives = el("input", { type: "text", placeholder: "e.g. the follow-up prompt" });
     ctaGives.value = c.cta_gives || "";
-    const ctaSec = section("Call to action (you decide)", el("div", { class: "grid2" }, section("Comment keyword", ctaKey), section("What they get", ctaGives)));
+    const ctaSec = section("Call to action (you decide)", el("div", { class: "grid2" }, section("Comment keyword", ctaKey), section("What you'll send them", ctaGives)));
     ctaSec.append(el("div", { class: "note" }, "Only fill this in when the thing you promise is ready. Leave it blank and Scribe ends the script with a strong closing line, no call to action."));
     parts.push(ctaSec);
 
@@ -704,7 +704,7 @@
   function sampleBoard() {
     const now = Date.now(); const d = n => new Date(now - n * 864e5).toISOString();
     return { version: 1, updated: d(0), cards: [
-      { id: "s1", column: "ideas", added_by: "scout", idea_type: "news", prep: "Sample: try the tool on one real product photo before recording.", key_facts: ["Sample fact with its source"], format: "reel", pillar: "builds", buyer: "ecommerce", score: 8,
+      { id: "s1", column: "ideas", added_by: "scout", idea_type: "news", suggestion: "Sample: Scout's ready-made answer for you to agree with or change.", key_facts: ["Sample fact with its source"], format: "reel", pillar: "builds", buyer: "ecommerce", score: 8,
         title: "Sample: AI writes product descriptions from a photo", angle: "Test the tool on a real product and show the result side by side.",
         why_now: "Sample card. Real ideas arrive from Scout.", hooks: ["I gave AI one product photo. Here's what it wrote.", "Stop writing product descriptions by hand."],
         sources: [{ title: "Example source", url: "https://example.com" }], options: [], created: d(1), updated: d(1), history: [] },
