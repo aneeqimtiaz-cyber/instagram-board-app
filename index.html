@@ -399,6 +399,7 @@
 
   // ---------- Move rules ----------
   // Some moves need something from you first. These return the reason, or "".
+  const needsAngleNote = (c, to, notesVal) => to === "scripting" && c.column === "ideas" && !String(notesVal ?? c.notes ?? "").trim();
   const needsRewriteNote = (c, to) => to === "scripting" && c.column !== "scripting" && c.options.length > 0;
   const needsRedoNote = (c, to) => to === "editing" && (c.column === "final_review" || c.column === "ready") && c.media && c.media.status === "ready";
   const needsVideoLink = (c, to, link) => to === "editing" && c.format === "reel" && !(link || c.raw_video_url);
@@ -416,6 +417,7 @@
   function moveCard(id, to) {
     const c = findCard(board, id); if (!c || c.column === to) return;
     if (to === "parked") { openCard(id, { moveTo: "parked" }); return; }
+    if (needsAngleNote(c, to)) { openCard(id, { moveTo: to }); toast("Add your notes first: which angle (or two) Scribe should write."); return; }
     if (needsRewriteNote(c, to) || needsRedoNote(c, to) || needsVideoLink(c, to)) { openCard(id, { moveTo: to }); return; }
     mutate(`move "${(c.title || id).slice(0, 50)}" to ${COL[to].name}`, b => { const x = findCard(b, id); if (x) applyMove(x, to); });
   }
@@ -475,6 +477,8 @@
       parts.push(el("div", { class: "note" }, "Yellow [ADD: …] spots need your real detail before recording or posting."));
     }
     if (c.writer_notes) parts.push(section("Scribe's notes", el("p", {}, c.writer_notes)));
+    if (c.prompt) parts.push(section("The prompt (Scribe wrote it)", el("div", { class: "prep", style: "white-space:pre-wrap" }, c.prompt)));
+    if (c.prompt_test) parts.push(section(c.prompt_tested === false ? "Prompt test: not run (paid tool, Cutter tests it later)" : "Prompt test: what it produced", el("div", { class: "prep", style: "white-space:pre-wrap" }, c.prompt_test)));
     if (Array.isArray(c.previous_options) && c.previous_options.length) {
       const det = el("details", {}, el("summary", { style: "cursor:pointer;color:var(--muted);font-size:12px" }, "Show previous version (before the last rewrite)"));
       c.previous_options.forEach((o, i) => det.append(el("div", { class: "option", style: "opacity:.75;margin-top:8px" }, el("div", { class: "ohead" }, el("strong", {}, `Old option ${i + 1}${o.label ? " · " + o.label : ""}`)), withAddHighlights(o.text || ""))));
@@ -533,7 +537,7 @@
     ctaSec.append(el("div", { class: "note" }, "Only fill this in when the thing you promise is ready. Leave it blank and Scribe ends the script with a strong closing line, no call to action."));
     parts.push(ctaSec);
 
-    const notes = el("textarea", { placeholder: "Feedback for the agents, or your own notes" });
+    const notes = el("textarea", { placeholder: "Needed before Scripting: which angle(s) to write, e.g. \"steal-this\" (2 options on it) or \"outcome + contrarian\" (one option each). Plus any other direction." });
     notes.value = c.notes || "";
     parts.push(section("Your notes", notes));
 
@@ -593,6 +597,7 @@
       const to = moveSel.value;
       const link = videoBox ? videoBox.value.trim() : "";
       if (to === "parked" && !parkBox.value.trim()) { parkBox.focus(); toast("Add a short reason so the agents can learn from it."); return; }
+      if (needsAngleNote(c, to, notes.value)) { notes.focus(); toast("Add your notes first: which angle (or two) Scribe should write."); return; }
       if (needsRewriteNote(c, to) && !rewriteBox.value.trim()) { rewriteBox.focus(); toast("Tell Scribe what to change, so he can rewrite it."); return; }
       if (needsRedoNote(c, to) && !redoBox.value.trim()) { redoBox.focus(); toast("Say what to fix, so it can be redone."); return; }
       if (needsVideoLink(c, to, link)) { if (videoBox) videoBox.focus(); toast("Add the link to your raw recording first."); return; }
