@@ -367,7 +367,7 @@
     if (c.options.length) tags.append(el("span", { class: "tag" }, `${c.options.length} options`));
     if (c.final_script && c.final_script.trim()) tags.append(el("span", { class: "tag final" }, "Final script ✓"));
     if (c.media && c.media.status === "ready") tags.append(el("span", { class: "tag final" }, c.format === "carousel" ? "Slides ready" : "Video ready"));
-    if (openReq(c.rewrite_request)) tags.append(el("span", { class: "tag busy" }, "Rewrite requested"));
+    if (openReq(c.rewrite_request)) tags.append(el("span", { class: "tag busy" }, c.rewrite_request.target === "prompt" ? "Prompt rewrite requested" : "Rewrite requested"));
     if (openReq(c.edit_request)) tags.append(el("span", { class: "tag busy" }, "Redo requested"));
     if (c.cta_keyword) tags.append(el("span", { class: "tag me" }, `CTA: ${c.cta_keyword}`));
     if (c.added_by === "me") tags.append(el("span", { class: "tag me" }, "Added by me"));
