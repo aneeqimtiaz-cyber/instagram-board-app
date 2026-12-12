@@ -149,6 +149,10 @@
   .series-ref th, .series-ref td { text-align: left; padding: 5px 8px; border-top: 1px solid var(--line); vertical-align: top; }
   .series-ref th { color: #6b7280; font-weight: 600; }
   @media (max-width: 700px) { .series-ref { overflow-x: auto; } .series-ref table { min-width: 560px; } }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 16px 0; }
+  .filters-label { font-size: 13px; color: #6b7280; font-weight: 600; margin-right: 2px; }
+  .chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  .chip.on { background: #1f4f86; border-color: #1f4f86; color: #fff; }
 </style>
 </head>
 <body>
@@ -168,6 +172,7 @@
   <summary>Series reference (your notes)</summary>
   <table><thead><tr><th>Series</th><th>What it covers</th><th>Example builds</th></tr></thead><tbody><tr><td><b>Copywriting</b></td><td>AI that writes and improves words that sell</td><td>20 ad versions from one page; AI argues against your copy; reviews into headlines</td></tr><tr><td><b>Ads</b></td><td>Making, testing and checking ads with AI</td><td>Ad-comment doubts into new ads; agent that spots tired ads; weekly ad report</td></tr><tr><td><b>Creatives</b></td><td>Images, videos and designs made with AI</td><td>Product photos without a shoot; UGC-style videos; 10 ad images from one brief</td></tr><tr><td><b>Websites</b></td><td>Pages and tools built with AI, no developer</td><td>Product quiz; calculator page; landing page in one chat</td></tr><tr><td><b>Research</b></td><td>Understanding buyers and competitors</td><td>AI focus group on your landing page; competitor ad map; buyer words from Reddit</td></tr><tr><td><b>Content</b></td><td>Planning and making social posts</td><td>A month of posts from one idea; one video into 10 posts; hook generator</td></tr><tr><td><b>Email</b></td><td>Newsletters and email flows</td><td>One email for 3 kinds of readers; welcome series; newsletter from your notes</td></tr><tr><td><b>Follow-ups and DMs</b></td><td>Replying fast without sounding like a bot</td><td>Replies to every inquiry; DM templates; follow-up after a call</td></tr><tr><td><b>Reviews and feedback</b></td><td>Turning what customers say into marketing</td><td>Review replies; best ad line in reviews; feedback themes</td></tr><tr><td><b>Reporting</b></td><td>Numbers turned into decisions</td><td>Monday report in 2 minutes; what changed this week; dashboard in plain words</td></tr><tr><td><b>SEO and getting found</b></td><td>Showing up on Google and in AI answers</td><td>Blog post from a customer question; does ChatGPT mention you; FAQ from emails</td></tr><tr><td><b>Agents and automations</b></td><td>AI that runs on a schedule and does the job</td><td>Monday ad-check agent; content team of agents; follow-up agent</td></tr><tr><td><b>Behind the scenes</b></td><td>Your real setup and how you built it</td><td>The agents that run your Instagram; your board; what broke and the fix</td></tr><tr><td><b>Prompts and AI skills</b></td><td>Getting better results from Claude</td><td>The one doc you give AI; make AI sound like you; stop robotic copy</td></tr></tbody></table>
 </details>
+<div class="filters" id="filters"></div>
 <main id="board"></main>
 
 <div class="overlay" id="overlay"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
@@ -312,10 +317,28 @@
 
   // ---------- Rendering ----------
   const boardEl = document.getElementById("board");
+  let seriesFilter = "all";
+  try { seriesFilter = localStorage.getItem("ig_series_filter") || "all"; } catch (e) {}
+  function renderFilters() {
+    const box = document.getElementById("filters");
+    box.innerHTML = "";
+    const counts = {};
+    board.cards.forEach(c => { const k = c.series || "none"; counts[k] = (counts[k] || 0) + 1; });
+    if (seriesFilter !== "all" && !counts[seriesFilter]) seriesFilter = "all";
+    const keys = Object.keys(counts).sort((a, b) => a === "none" ? 1 : b === "none" ? -1 : a.localeCompare(b));
+    box.append(el("span", { class: "filters-label" }, "Series:"));
+    [["all", "All", board.cards.length], ...keys.map(k => [k, k === "none" ? "No series" : k[0].toUpperCase() + k.slice(1), counts[k]])].forEach(([k, label, n]) => {
+      const b = el("button", { class: "chip" + (seriesFilter === k ? " on" : "") }, `${label} (${n})`);
+      b.addEventListener("click", () => { seriesFilter = k; try { localStorage.setItem("ig_series_filter", k); } catch (e) {} render(); });
+      box.append(b);
+    });
+  }
+  const matchesFilter = c => seriesFilter === "all" || (c.series || "none") === seriesFilter;
   function render() {
+    renderFilters();
     boardEl.innerHTML = "";
     for (const col of COLUMNS) {
-      const cards = board.cards.filter(c => c.column === col.id)
+      const cards = board.cards.filter(c => c.column === col.id && matchesFilter(c))
         .sort((a, b) => (b.updated || b.created || "").localeCompare(a.updated || a.created || ""));
       const colEl = el("section", { class: "col", "data-col": col.id, style: `--c:${col.color}` });
       const head = el("div", { class: "col-head" },
