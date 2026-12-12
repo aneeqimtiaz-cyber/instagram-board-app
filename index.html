@@ -327,8 +327,6 @@
   function cardEl(c, col) {
     const tags = el("div", { class: "row" });
     if (c.format) tags.append(el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format));
-    if (c.idea_type) tags.append(el("span", { class: "tag type-" + c.idea_type }, TYPE_LABEL[c.idea_type] || c.idea_type));
-    if (c.pillar) tags.append(el("span", { class: "tag" }, PILLAR_LABEL[c.pillar] || c.pillar));
     if (c.series) tags.append(el("span", { class: "tag series" }, "Series: " + c.series));
     if (c.buyer) tags.append(el("span", { class: "tag" }, BUYER_LABEL[c.buyer] || c.buyer));
     if (c.suggestion) tags.append(el("span", { class: "tag busy" }, "Your call"));
@@ -409,11 +407,8 @@
     const c = findCard(board, id); if (!c) return;
     const isCarousel = c.format === "carousel";
     const meta = el("div", { class: "meta" },
-      el("span", { class: "tag" }, COL[c.column].name),
       c.format ? el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format) : "",
-      c.idea_type ? el("span", { class: "tag type-" + c.idea_type }, TYPE_LABEL[c.idea_type] || c.idea_type) : "",
       c.belief ? el("span", { class: "tag" }, `Belief ${c.belief}`) : "",
-      c.pillar ? el("span", { class: "tag" }, PILLAR_LABEL[c.pillar] || c.pillar) : "",
       c.series ? el("span", { class: "tag series" }, "Series: " + c.series) : "",
       c.buyer ? el("span", { class: "tag" }, BUYER_LABEL[c.buyer] || c.buyer) : "",
       el("span", {}, `Added by ${who(c.added_by)} · ${shortDate(c.created)}`),
