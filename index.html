@@ -479,6 +479,13 @@
     if (c.writer_notes) parts.push(section("Scribe's notes", el("p", {}, c.writer_notes)));
     if (c.prompt) parts.push(section("The prompt (Scribe wrote it)", el("div", { class: "prep", style: "white-space:pre-wrap" }, c.prompt)));
     if (c.prompt_test) parts.push(section(c.prompt_tested === false ? "Prompt test: not run (paid tool, Cutter tests it later)" : "Prompt test: what it produced", el("div", { class: "prep", style: "white-space:pre-wrap" }, c.prompt_test)));
+    let promptFbBox = null;
+    if (c.prompt && c.column === "script_review") {
+      promptFbBox = el("textarea", { placeholder: "What's wrong with the prompt? e.g. too generic, add my brand voice, should plan first then write, fewer posts per run" });
+      const fbSec = section("Feedback on the prompt (Scribe rewrites and retests only the prompt)", promptFbBox);
+      fbSec.append(el("div", { class: "note" }, "Fill this and click Save: the card goes back to Scripting and Scribe fixes the prompt. The scripts stay as they are unless you ask."));
+      parts.push(fbSec);
+    }
     if (Array.isArray(c.previous_options) && c.previous_options.length) {
       const det = el("details", {}, el("summary", { style: "cursor:pointer;color:var(--muted);font-size:12px" }, "Show previous version (before the last rewrite)"));
       c.previous_options.forEach((o, i) => det.append(el("div", { class: "option", style: "opacity:.75;margin-top:8px" }, el("div", { class: "ohead" }, el("strong", {}, `Old option ${i + 1}${o.label ? " · " + o.label : ""}`)), withAddHighlights(o.text || ""))));
@@ -557,7 +564,7 @@
     if (openReq(c.edit_request)) parts.push(section("Redo requested", el("p", {}, `${c.edit_request.note} · ${shortDate(c.edit_request.at)}`)));
 
     // Unsaved typing is kept in this browser until you click Save.
-    const fields = { final: finalBox, caption: captionBox, notes, rewrite: rewriteBox, redo: redoBox, video: videoBox, ctaKey, ctaGives };
+    const fields = { promptfb: promptFbBox, final: finalBox, caption: captionBox, notes, rewrite: rewriteBox, redo: redoBox, video: videoBox, ctaKey, ctaGives };
     const saved = { final: c.final_script || "", caption: c.caption_final || c.caption || "", notes: c.notes || "", rewrite: "", redo: "", video: c.raw_video_url || "", ctaKey: c.cta_keyword || "", ctaGives: c.cta_gives || "" };
     const draft = loadDraft(id);
     if (draft) {
@@ -594,11 +601,12 @@
 
     const save = el("button", { class: "primary" }, "Save");
     save.addEventListener("click", () => {
-      const to = moveSel.value;
+      const pfb = promptFbBox ? promptFbBox.value.trim() : "";
+      const to = pfb ? "scripting" : moveSel.value;
       const link = videoBox ? videoBox.value.trim() : "";
       if (to === "parked" && !parkBox.value.trim()) { parkBox.focus(); toast("Add a short reason so the agents can learn from it."); return; }
       if (needsAngleNote(c, to, notes.value)) { notes.focus(); toast("Add your notes first: which angle (or two) Scribe should write."); return; }
-      if (needsRewriteNote(c, to) && !rewriteBox.value.trim()) { rewriteBox.focus(); toast("Tell Scribe what to change, so he can rewrite it."); return; }
+      if (!pfb && needsRewriteNote(c, to) && !rewriteBox.value.trim()) { rewriteBox.focus(); toast("Tell Scribe what to change, so he can rewrite it."); return; }
       if (needsRedoNote(c, to) && !redoBox.value.trim()) { redoBox.focus(); toast("Say what to fix, so it can be redone."); return; }
       if (needsVideoLink(c, to, link)) { if (videoBox) videoBox.focus(); toast("Add the link to your raw recording first."); return; }
       if (link && !/^https?:\/\//i.test(link)) { videoBox.focus(); toast("The video link should start with https://"); return; }
@@ -612,7 +620,8 @@
         const k = ctaKey.value.trim().toUpperCase(), g = ctaGives.value.trim();
         if (k !== (x.cta_keyword || "") || g !== (x.cta_gives || "")) { x.cta_keyword = k; x.cta_gives = g; stamp(x, k ? `set call to action: comment ${k}` : "cleared call to action"); }
         if (to === "parked" || x.column === "parked") x.park_reason = parkBox.value;
-        if (needsRewriteNote(x, to)) x.rewrite_request = { note: rewriteBox.value.trim(), at: new Date().toISOString(), done: false };
+        if (pfb) x.rewrite_request = { note: pfb, target: "prompt", at: new Date().toISOString(), done: false };
+        else if (needsRewriteNote(x, to)) x.rewrite_request = { note: rewriteBox.value.trim(), at: new Date().toISOString(), done: false };
         if (needsRedoNote(x, to)) x.edit_request = { note: redoBox.value.trim(), at: new Date().toISOString(), done: false };
         if (to !== x.column) applyMove(x, to); else stamp(x, "edited notes");
       });
