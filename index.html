@@ -95,6 +95,7 @@
   .tag.me { background: #eef3ff; border-color: #d6e0fb; }
   .tag.final { background: #eef7f0; border-color: #cfe6d5; color: #2f6b3e; font-weight: 600; }
   .tag.busy { background: #fff3e0; border-color: #f3d3a6; color: #8a4b00; }
+  .tag.series { background: #f0f7ff; border-color: #cfe0f5; color: #1f4f86; }
   .tag.score { background: #eef7f0; border-color: #cfe6d5; color: #2f6b3e; }
   .tag.stale { background: #fdecea; border-color: #f5c6c1; color: #9b2c22; }
   .tag.type-news { background: #eaf2ff; border-color: #cddcf7; color: #2f5fd0; }
@@ -328,6 +329,7 @@
     if (c.format) tags.append(el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format));
     if (c.idea_type) tags.append(el("span", { class: "tag type-" + c.idea_type }, TYPE_LABEL[c.idea_type] || c.idea_type));
     if (c.pillar) tags.append(el("span", { class: "tag" }, PILLAR_LABEL[c.pillar] || c.pillar));
+    if (c.series) tags.append(el("span", { class: "tag series" }, "Series: " + c.series));
     if (c.buyer) tags.append(el("span", { class: "tag" }, BUYER_LABEL[c.buyer] || c.buyer));
     if (c.suggestion) tags.append(el("span", { class: "tag busy" }, "Your call"));
     if (typeof c.score === "number") tags.append(el("span", { class: "tag score" }, `Score ${c.score}/10`));
@@ -412,6 +414,7 @@
       c.idea_type ? el("span", { class: "tag type-" + c.idea_type }, TYPE_LABEL[c.idea_type] || c.idea_type) : "",
       c.belief ? el("span", { class: "tag" }, `Belief ${c.belief}`) : "",
       c.pillar ? el("span", { class: "tag" }, PILLAR_LABEL[c.pillar] || c.pillar) : "",
+      c.series ? el("span", { class: "tag series" }, "Series: " + c.series) : "",
       c.buyer ? el("span", { class: "tag" }, BUYER_LABEL[c.buyer] || c.buyer) : "",
       el("span", {}, `Added by ${who(c.added_by)} · ${shortDate(c.created)}`),
       c.posted_on ? el("span", {}, `· Posted ${c.posted_on}`) : "");
