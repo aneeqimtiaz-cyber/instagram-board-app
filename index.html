@@ -336,6 +336,7 @@
     if (c.media && c.media.status === "ready") tags.append(el("span", { class: "tag final" }, c.format === "carousel" ? "Slides ready" : "Video ready"));
     if (openReq(c.rewrite_request)) tags.append(el("span", { class: "tag busy" }, "Rewrite requested"));
     if (openReq(c.edit_request)) tags.append(el("span", { class: "tag busy" }, "Redo requested"));
+    if (c.cta_keyword) tags.append(el("span", { class: "tag me" }, `CTA: ${c.cta_keyword}`));
     if (c.added_by === "me") tags.append(el("span", { class: "tag me" }, "Added by me"));
     if (c.claimed_by && c.claimed_at && (Date.now() - new Date(c.claimed_at)) < 2 * 3600e3) tags.append(el("span", { class: "tag busy" }, `${who(c.claimed_by)} is working on it`));
     if (c.needs_you) tags.append(el("span", { class: "tag stale" }, "Needs you"));
@@ -422,7 +423,7 @@
     if (c.why_now) parts.push(section("Why now", el("p", {}, c.why_now)));
     if (c.visual) parts.push(section("On-screen animation idea", el("p", {}, c.visual)));
     if (c.prep) parts.push(section("Before you record", el("div", { class: "prep" }, c.prep)));
-    if (c.hooks.length) parts.push(section("Hook ideas", el("ul", {}, ...c.hooks.map(h => el("li", {}, h)))));
+    if (c.hooks.length) parts.push(section("Scout's early hook ideas", el("ul", {}, ...c.hooks.map(h => el("li", {}, h)))));
     if (Array.isArray(c.key_facts) && c.key_facts.length) parts.push(section("Key facts", el("ul", {}, ...c.key_facts.map(f => el("li", {}, typeof f === "string" ? f : (f.fact || JSON.stringify(f)))))));
     if (c.news_date) parts.push(el("div", { class: "note" }, `News date: ${c.news_date}`));
     if (c.sources.length) {
@@ -492,6 +493,15 @@
       if (m.why) parts.push(el("div", { class: "note" }, m.why));
     }
 
+    // Call to action: only Aneeq sets this. Blank = no call to action, just a strong closing line.
+    const ctaKey = el("input", { type: "text", placeholder: "e.g. QUOTE (leave blank for no CTA)" });
+    ctaKey.value = c.cta_keyword || "";
+    const ctaGives = el("input", { type: "text", placeholder: "e.g. the follow-up prompt" });
+    ctaGives.value = c.cta_gives || "";
+    const ctaSec = section("Call to action (you decide)", el("div", { class: "grid2" }, section("Comment keyword", ctaKey), section("What they get", ctaGives)));
+    ctaSec.append(el("div", { class: "note" }, "Only fill this in when the thing you promise is ready. Leave it blank and Scribe ends the script with a strong closing line, no call to action."));
+    parts.push(ctaSec);
+
     const notes = el("textarea", { placeholder: "Feedback for the agents, or your own notes" });
     notes.value = c.notes || "";
     parts.push(section("Your notes", notes));
@@ -512,8 +522,8 @@
     if (openReq(c.edit_request)) parts.push(section("Redo requested", el("p", {}, `${c.edit_request.note} · ${shortDate(c.edit_request.at)}`)));
 
     // Unsaved typing is kept in this browser until you click Save.
-    const fields = { final: finalBox, caption: captionBox, notes, rewrite: rewriteBox, redo: redoBox, video: videoBox };
-    const saved = { final: c.final_script || "", caption: c.caption_final || c.caption || "", notes: c.notes || "", rewrite: "", redo: "", video: c.raw_video_url || "" };
+    const fields = { final: finalBox, caption: captionBox, notes, rewrite: rewriteBox, redo: redoBox, video: videoBox, ctaKey, ctaGives };
+    const saved = { final: c.final_script || "", caption: c.caption_final || c.caption || "", notes: c.notes || "", rewrite: "", redo: "", video: c.raw_video_url || "", ctaKey: c.cta_keyword || "", ctaGives: c.cta_gives || "" };
     const draft = loadDraft(id);
     if (draft) {
       let restored = false;
@@ -563,6 +573,8 @@
         if (finalBox && finalBox.value !== (x.final_script || "")) { x.final_script = finalBox.value; x.final_script_at = new Date().toISOString(); stamp(x, "edited final script"); }
         if (captionBox && captionBox.value !== (x.caption_final || x.caption || "")) { x.caption_final = captionBox.value; stamp(x, "edited caption"); }
         if (videoBox && link !== (x.raw_video_url || "")) { x.raw_video_url = link; stamp(x, "added raw video link"); }
+        const k = ctaKey.value.trim().toUpperCase(), g = ctaGives.value.trim();
+        if (k !== (x.cta_keyword || "") || g !== (x.cta_gives || "")) { x.cta_keyword = k; x.cta_gives = g; stamp(x, k ? `set call to action: comment ${k}` : "cleared call to action"); }
         if (to === "parked" || x.column === "parked") x.park_reason = parkBox.value;
         if (needsRewriteNote(x, to)) x.rewrite_request = { note: rewriteBox.value.trim(), at: new Date().toISOString(), done: false };
         if (needsRedoNote(x, to)) x.edit_request = { note: redoBox.value.trim(), at: new Date().toISOString(), done: false };
