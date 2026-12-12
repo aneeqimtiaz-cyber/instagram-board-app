@@ -95,6 +95,7 @@
   .tag.me { background: #eef3ff; border-color: #d6e0fb; }
   .tag.final { background: #eef7f0; border-color: #cfe6d5; color: #2f6b3e; font-weight: 600; }
   .tag.busy { background: #fff3e0; border-color: #f3d3a6; color: #8a4b00; }
+  .tag.prompt { background: #fdecef; border-color: #f2c4cd; color: #9b1c3a; font-weight: 600; }
   .tag.series { background: #f0f7ff; border-color: #cfe0f5; color: #1f4f86; }
   .tag.score { background: #eef7f0; border-color: #cfe6d5; color: #2f6b3e; }
   .tag.stale { background: #fdecea; border-color: #f5c6c1; color: #9b2c22; }
@@ -361,6 +362,7 @@
     const tags = el("div", { class: "row" });
     if (c.format) tags.append(el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format));
     if (c.series) tags.append(el("span", { class: "tag series" }, "Series: " + c.series));
+    if (needsPrompt(c)) tags.append(el("span", { class: "tag prompt" }, "Needs your prompt"));
     if (c.buyer) tags.append(el("span", { class: "tag" }, BUYER_LABEL[c.buyer] || c.buyer));
     if (c.suggestion) tags.append(el("span", { class: "tag busy" }, "Your call"));
     if (typeof c.score === "number") tags.append(el("span", { class: "tag score" }, `Score ${c.score}/10`));
@@ -399,6 +401,7 @@
 
   // ---------- Move rules ----------
   // Some moves need something from you first. These return the reason, or "".
+  const needsPrompt = c => !!c.needs_prompt || (c.options || []).some(o => /steal/i.test(o.label || ""));
   const needsAngleNote = (c, to, notesVal) => to === "scripting" && c.column === "ideas" && !String(notesVal ?? c.notes ?? "").trim();
   const needsRewriteNote = (c, to) => to === "scripting" && c.column !== "scripting" && c.options.length > 0;
   const needsRedoNote = (c, to) => to === "editing" && (c.column === "final_review" || c.column === "ready") && c.media && c.media.status === "ready";
@@ -445,6 +448,7 @@
       c.format ? el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format) : "",
       c.belief ? el("span", { class: "tag" }, `Belief ${c.belief}`) : "",
       c.series ? el("span", { class: "tag series" }, "Series: " + c.series) : "",
+      needsPrompt(c) ? el("span", { class: "tag prompt" }, "Needs your prompt") : "",
       c.buyer ? el("span", { class: "tag" }, BUYER_LABEL[c.buyer] || c.buyer) : "",
       el("span", {}, `Added by ${who(c.added_by)} · ${shortDate(c.created)}`),
       c.posted_on ? el("span", {}, `· Posted ${c.posted_on}`) : "");
@@ -477,15 +481,8 @@
       parts.push(el("div", { class: "note" }, "Yellow [ADD: …] spots need your real detail before recording or posting."));
     }
     if (c.writer_notes) parts.push(section("Scribe's notes", el("p", {}, c.writer_notes)));
-    if (c.prompt) parts.push(section("The prompt (Scribe wrote it)", el("div", { class: "prep", style: "white-space:pre-wrap" }, c.prompt)));
-    if (c.prompt_test) parts.push(section(c.prompt_tested === false ? "Prompt test: not run (paid tool, Cutter tests it later)" : "Prompt test: what it produced", el("div", { class: "prep", style: "white-space:pre-wrap" }, c.prompt_test)));
-    let promptFbBox = null;
-    if (c.prompt && c.column === "script_review") {
-      promptFbBox = el("textarea", { placeholder: "What's wrong with the prompt? e.g. too generic, add my brand voice, should plan first then write, fewer posts per run" });
-      const fbSec = section("Feedback on the prompt (Scribe rewrites and retests only the prompt)", promptFbBox);
-      fbSec.append(el("div", { class: "note" }, "Fill this and click Save: the card goes back to Scripting and Scribe fixes the prompt. The scripts stay as they are unless you ask."));
-      parts.push(fbSec);
-    }
+    const promptFbBox = null;
+    if (needsPrompt(c)) parts.push(section("Prompt: you write this one", el("p", {}, "This script promises a prompt (steal-this). Write it yourself and paste it into the caption where it says [ADD: your prompt].")));
     if (Array.isArray(c.previous_options) && c.previous_options.length) {
       const det = el("details", {}, el("summary", { style: "cursor:pointer;color:var(--muted);font-size:12px" }, "Show previous version (before the last rewrite)"));
       c.previous_options.forEach((o, i) => det.append(el("div", { class: "option", style: "opacity:.75;margin-top:8px" }, el("div", { class: "ohead" }, el("strong", {}, `Old option ${i + 1}${o.label ? " · " + o.label : ""}`)), withAddHighlights(o.text || ""))));
