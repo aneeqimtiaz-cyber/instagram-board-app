@@ -193,7 +193,7 @@
     { id: "ideas",         name: "Ideas",         color: "var(--ideas)",        hint: "From Scout and you" },
     { id: "scripting",     name: "Scripting",     color: "var(--scripting)",    hint: "Drag an idea here, then wake Scribe on the card" },
     { id: "script_review", name: "Script review", color: "var(--scriptreview)", hint: "Pick an option, edit, approve", you: true },
-    { id: "to_record",     name: "To record",     color: "var(--record)",       hint: "Record it, put the video in its folder, move to Editing", you: true },
+    { id: "to_record",     name: "To record",     color: "var(--record)",       hint: "Record it, add the folder name, move to Editing", you: true },
     { id: "editing",       name: "Editing",       color: "var(--editing)",      hint: "Click Wake Cutter on a Reel. Carousels wait for Designer" },
     { id: "final_review",  name: "Final review",  color: "var(--finalreview)",  hint: "Check the video and covers. Not right? Request changes", you: true },
     { id: "ready",         name: "Ready to post", color: "var(--ready)",        hint: "Approved. Post it when you can" },
@@ -593,14 +593,12 @@
     }
 
     // Raw recording link (Reels only)
-    let videoSec = null;
+    let videoSec = null, folderBox = null;
     if (!isCarousel) {
-      const folder = folderFor(c);
-      const copyFolder = el("button", { class: "small" }, "Copy folder name");
-      copyFolder.addEventListener("click", () => copy(folder, copyFolder));
-      videoSec = section("Your video: put it in this folder on your computer", el("div", { class: "media" },
-        el("span", {}, "Desktop / Instagram Content / ", el("strong", {}, folder)), copyFolder));
-      videoSec.append(el("div", { class: "note" }, "Add the raw video. You can add a cover photo too, with \"cover\" in its name. Then move this card to Editing and click Wake Cutter."));
+      folderBox = el("input", { type: "text", placeholder: "e.g. long prompts" });
+      folderBox.value = c.video_folder || "";
+      videoSec = section("Video folder name", folderBox);
+      videoSec.append(el("div", { class: "note" }, `Make a folder in Desktop / Instagram Content, put the raw video in it, and type the folder's name here. Cutter finds it. You can add a cover photo too, with "cover" in its name. Left blank, Cutter looks for a folder called "${folderFor({ ...c, video_folder: "" })}".`));
       parts.push(videoSec);
     }
     const videoAlwaysShown = ["to_record", "editing", "final_review", "ready", "posted"].includes(c.column);
@@ -648,8 +646,8 @@
     if (openReq(c.edit_request)) parts.push(section("Redo requested", el("p", {}, `${c.edit_request.note} · ${shortDate(c.edit_request.at)}`)));
 
     // Unsaved typing is kept in this browser until you click Save.
-    const fields = { promptfb: promptFbBox, final: finalBox, caption: captionBox, notes, rewrite: rewriteBox, redo: redoBox, ctaKey, ctaGives };
-    const saved = { final: c.final_script || "", caption: c.caption_final || c.caption || "", notes: c.notes || "", rewrite: "", redo: "", ctaKey: c.cta_keyword || "", ctaGives: c.cta_gives || "" };
+    const fields = { promptfb: promptFbBox, final: finalBox, caption: captionBox, notes, rewrite: rewriteBox, redo: redoBox, folder: folderBox, ctaKey, ctaGives };
+    const saved = { final: c.final_script || "", caption: c.caption_final || c.caption || "", notes: c.notes || "", rewrite: "", redo: "", folder: c.video_folder || "", ctaKey: c.cta_keyword || "", ctaGives: c.cta_gives || "" };
     const draft = loadDraft(id);
     if (draft) {
       let restored = false;
@@ -697,6 +695,10 @@
         x.notes = notes.value;
         if (finalBox && finalBox.value !== (x.final_script || "")) { x.final_script = finalBox.value; x.final_script_at = new Date().toISOString(); stamp(x, "edited final script"); }
         if (captionBox && captionBox.value !== (x.caption_final || x.caption || "")) { x.caption_final = captionBox.value; stamp(x, "edited caption"); }
+        if (folderBox) {
+          const f = folderBox.value.trim().replace(/[\/\\]+$/, "").split(/[\/\\]/).pop().trim(); // a pasted path works too
+          if (f !== (x.video_folder || "")) { if (f) x.video_folder = f; else delete x.video_folder; stamp(x, f ? `set video folder: ${f}` : "cleared video folder"); }
+        }
         const k = ctaKey.value.trim().toUpperCase(), g = ctaGives.value.trim();
         if (k !== (x.cta_keyword || "") || g !== (x.cta_gives || "")) { x.cta_keyword = k; x.cta_gives = g; stamp(x, k ? `set call to action: comment ${k}` : "cleared call to action"); }
         if (to === "parked" || x.column === "parked") x.park_reason = parkBox.value;
