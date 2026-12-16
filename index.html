@@ -360,12 +360,17 @@
     }
   }
 
+  // Carousels: offshoot of a Reel, or made for a carousel (set by Scout)
+  const carouselTag = c => c.format !== "carousel" ? "" :
+    c.carousel_type === "from-reel" ? el("span", { class: "tag carousel" }, "From a Reel") :
+    c.carousel_type === "new" ? el("span", { class: "tag carousel" }, "New carousel idea") : "";
+
   const isExpired = c => c.column === "ideas" && c.expires && new Date(c.expires) < new Date();
   const openReq = r => r && !r.done;
 
   function cardEl(c, col) {
     const tags = el("div", { class: "row" });
-    if (c.format) tags.append(el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format));
+    if (c.format) tags.append(el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format), carouselTag(c));
     if (c.series) tags.append(el("span", { class: "tag series" }, "Series: " + c.series));
     if (needsPrompt(c)) tags.append(el("span", { class: "tag prompt" }, "Needs your prompt"));
     if (c.buyer) tags.append(el("span", { class: "tag" }, BUYER_LABEL[c.buyer] || c.buyer));
@@ -522,6 +527,7 @@
     const isCarousel = c.format === "carousel";
     const meta = el("div", { class: "meta" },
       c.format ? el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format) : "",
+      carouselTag(c),
       c.belief ? el("span", { class: "tag" }, `Belief ${c.belief}`) : "",
       c.series ? el("span", { class: "tag series" }, "Series: " + c.series) : "",
       needsPrompt(c) ? el("span", { class: "tag prompt" }, "Needs your prompt") : "",
@@ -532,6 +538,10 @@
 
     if (c.needs_you) parts.push(section("Needs you", el("p", {}, typeof c.needs_you === "string" ? c.needs_you : "The agents tried twice and couldn't finish this one.")));
     if (typeof c.score === "number") parts.push(section("Why it's worth making", el("p", {}, `${c.score}/10${c.score_reason ? " · " + c.score_reason : ""}`)));
+    if (isCarousel && c.from_reel) {
+      const reel = findCard(board, c.from_reel);
+      parts.push(section("Comes from this Reel", el("p", {}, reel ? reel.title : "That Reel card is no longer on the board.")));
+    }
     if (c.angle) parts.push(section("Angle", el("p", {}, c.angle)));
     if (c.why_now) parts.push(section("Why now", el("p", {}, c.why_now)));
     if (c.visual) parts.push(section("On-screen animation idea", el("p", {}, c.visual)));
