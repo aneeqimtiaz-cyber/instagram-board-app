@@ -397,8 +397,10 @@
   }
 
   // ---------- Wake buttons ----------
-  // A card button marks that one card (card.wake), then starts a small GitHub job that wakes the agent.
-  // The agent only works on cards marked this way.
+  // A card button marks that one card (card.wake), then opens the agent's page in Claude, where Aneeq clicks "Run now".
+  // The agent only works on cards marked this way. (Claude has no way to start these tasks from outside: tested 2026-12-15.)
+  const TASK = { scout: "trig_01FB4GaZGvYYfzL27vqAxD6r", scribe: "trig_01TDVVGsycu2Pt6VakuGQ2EN", cutter: "trig_017tc1St386oFMwNAk6zwT51" };
+  const taskUrl = agent => "https://claude.ai/scheduled-task/" + TASK[agent];
   const WAKE_FOR = { scripting: "scribe", editing: "cutter" };
   const MIN = 60e3;
   const age = iso => Date.now() - new Date(iso || 0).getTime();
@@ -424,7 +426,7 @@
     if (agent === "cutter" && c.format === "carousel") return wakeBtn("Designer isn't built yet", null, { off: true });
     const name = WHO[agent], st = wakeState(c);
     if (st === "working") return wakeBtn(`${who(c.claimed_by)} is working on it…`, null, { off: true });
-    if (st === "waking") return wakeBtn(`Waking ${name}…`, null, { off: true });
+    if (st === "waking") return wakeBtn(`Now click "Run now" in Claude ↗`, () => { window.open(taskUrl(agent), "_blank"); render(); }, { ghost: true, title: `Opens ${name}'s page in Claude` });
     if (agent === "cutter" && !c.raw_video_url) return wakeBtn("Add the video link first", null, { off: true });
     if (agent === "cutter" && board.cards.some(x => x.id !== c.id && x.column === "editing" && isBusy(x)))
       return wakeBtn("Cutter is busy with another video", null, { off: true });
@@ -434,58 +436,32 @@
   }
 
   function scoutButton() {
-    if (board.scout_wake_at && age(board.scout_wake_at) < 15 * MIN) return wakeBtn("Scout is on it…", null, { off: true });
-    return wakeBtn("Wake Scout", wakeScout, { title: "Scout adds at most 12 ideas a week, including his Wednesday run" });
-  }
-
-  const actionsUrl = p => `https://api.github.com/repos/${encodeURIComponent(settings.owner)}/${encodeURIComponent(settings.repo)}/actions/workflows/wake.yml/${p}`;
-
-  async function startAgent(agent) {
-    const from = Date.now() - 20e3; // small allowance for clock differences
-    const res = await fetch(actionsUrl("dispatches"), { method: "POST", headers: { ...api.headers(), "Content-Type": "application/json" }, body: JSON.stringify({ ref: settings.branch, inputs: { agent } }) });
-    if (res.status === 403 || res.status === 404) throw new Error("Your GitHub token can't press this button yet. Give it \"Actions: Read and write\".");
-    if (!res.ok) throw new Error(`GitHub couldn't start the wake job (${res.status}). Try again.`);
-    // Watch the small job for up to a minute, so a missing or wrong key shows up here.
-    for (let i = 0; i < 12; i++) {
-      await new Promise(r => setTimeout(r, 5000));
-      const r = await fetch(actionsUrl(`runs?event=workflow_dispatch&per_page=5&t=${Date.now()}`), { headers: api.headers(), cache: "no-store" }).catch(() => null);
-      if (!r || !r.ok) continue;
-      const run = ((await r.json()).workflow_runs || []).find(x => x.display_title === `Wake ${agent}` && new Date(x.created_at).getTime() >= from);
-      if (!run || run.status !== "completed") continue;
-      if (run.conclusion === "success") return;
-      throw new Error(`${WHO[agent]} didn't start. Check WAKE_KEY in GitHub.`);
-    }
+    return wakeBtn("Wake Scout ↗", () => { window.open(taskUrl("scout"), "_blank"); toast("Click Run now on Scout's page in Claude."); render(); },
+      { title: "Opens Scout's page in Claude. He adds at most 12 ideas a week, including his Wednesday run" });
   }
 
   async function wakeCard(id, agent) {
     if (mode() !== "github") { toast("Demo mode: connect your GitHub token in Settings first."); render(); return; }
+    const tab = window.open("", "_blank"); // must open during the click, or the browser blocks it
     const c = findCard(board, id), at = new Date().toISOString();
     const saved = await mutate(`wake ${WHO[agent]} for "${(c.title || id).slice(0, 50)}"`, b => {
       const x = findCard(b, id); if (!x || WAKE_FOR[x.column] !== agent || isBusy(x)) return;
       x.wake = { agent, at, done: false }; delete x.needs_you; stamp(x, `woke ${WHO[agent]}`);
     });
-    if (!saved) { load(); return; }
-    const now = findCard(board, id);
-    if (!now || !now.wake || now.wake.at !== at) { toast("This card is already being worked on."); return; }
-    try { await startAgent(agent); toast(`${WHO[agent]} is awake and will pick up this card.`); }
-    catch (e) {
-      await mutate(`${WHO[agent]} didn't start`, b => { const x = findCard(b, id); if (x && x.wake && x.wake.at === at) delete x.wake; });
-      toast(e.message);
+    const now = saved && findCard(board, id);
+    if (!now || !now.wake || now.wake.at !== at) {
+      if (tab) tab.close();
+      if (saved) toast("This card is already being worked on."); else load();
+      return;
     }
-  }
-
-  async function wakeScout() {
-    if (mode() !== "github") { toast("Demo mode: connect your GitHub token in Settings first."); render(); return; }
-    const at = new Date().toISOString();
-    if (!await mutate("wake Scout", b => { b.scout_wake_at = at; })) { load(); return; }
-    try { await startAgent("scout"); toast("Scout is awake. New ideas land here in a few minutes."); }
-    catch (e) { await mutate("Scout didn't start", b => { if (b.scout_wake_at === at) delete b.scout_wake_at; }); toast(e.message); }
+    if (tab) tab.location.href = taskUrl(agent);
+    toast(`Card marked. Click Run now on ${WHO[agent]}'s page in Claude.`);
   }
 
   // While an agent is waking or working, check for news every 45 seconds.
   setInterval(() => {
     if (mode() !== "github" || saving || document.hidden || overlay.classList.contains("open")) return;
-    if (board.cards.some(isBusy) || age(board.scout_wake_at) < 15 * MIN) load();
+    if (board.cards.some(isBusy)) load();
   }, 45e3);
 
   function wireDrop(colEl) {
@@ -826,7 +802,7 @@
       el("div", { class: "meta" }, "Connect the board to your GitHub repo so your moves save and the agents see them."),
       el("div", { class: "grid2" }, section("GitHub username", owner), section("Repo name", repo)),
       section("Branch", branch), section("GitHub token", token),
-      el("div", { class: "note" }, "Use a fine-grained token with access to this one repo only, plus \"Contents: Read and write\" and \"Actions: Read and write\" permissions (Actions is for the Wake buttons). It's stored only in this browser on this device, never in the repo."),
+      el("div", { class: "note" }, "Use a fine-grained token with access to this one repo only, and \"Contents: Read and write\" permission. It's stored only in this browser on this device, never in the repo."),
       el("div", { class: "actions" }, forget, el("span", { class: "spacer" }), cancel, save));
   }
   document.getElementById("btnRefresh").addEventListener("click", load);
