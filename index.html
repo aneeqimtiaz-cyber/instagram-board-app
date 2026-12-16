@@ -453,7 +453,7 @@
       const run = ((await r.json()).workflow_runs || []).find(x => x.display_title === `Wake ${agent}` && new Date(x.created_at).getTime() >= from);
       if (!run || run.status !== "completed") continue;
       if (run.conclusion === "success") return;
-      throw new Error(`${WHO[agent]} didn't start. Check the WAKE_${agent.toUpperCase()} key in GitHub.`);
+      throw new Error(`${WHO[agent]} didn't start. Check WAKE_URL and WAKE_KEY in GitHub.`);
     }
   }
 
