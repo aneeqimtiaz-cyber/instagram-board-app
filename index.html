@@ -105,6 +105,10 @@
   .prep { background: #fff7e0; border: 1px solid #f1dfa6; border-radius: 10px; padding: 10px 12px; }
   .card .title { font-weight: 600; font-size: 13.5px; margin: 0 0 4px; }
   .card .angle { color: #4b5563; font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .wake { display: block; width: 100%; margin-top: 8px; font: inherit; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--c); background: var(--c); color: #fff; cursor: pointer; }
+  [data-col=ideas] .wake:not(:disabled) { color: var(--ink); }
+  .wake.ghost { background: #fff; color: var(--ink); }
+  .wake:disabled { background: var(--bg); color: #4b5563; border-color: var(--line); cursor: default; }
   .card .foot { color: var(--muted); font-size: 11px; margin-top: 8px; display: flex; justify-content: space-between; gap: 8px; }
 
   .overlay { position: fixed; inset: 0; background: rgba(29,36,51,.35); display: none; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto; z-index: 20; }
@@ -187,11 +191,11 @@
   // you: true marks the columns where it's your turn.
   const COLUMNS = [
     { id: "ideas",         name: "Ideas",         color: "var(--ideas)",        hint: "From Scout and you" },
-    { id: "scripting",     name: "Scripting",     color: "var(--scripting)",    hint: "Drag an idea here and Scribe writes it" },
+    { id: "scripting",     name: "Scripting",     color: "var(--scripting)",    hint: "Drag an idea here, then wake Scribe on the card" },
     { id: "script_review", name: "Script review", color: "var(--scriptreview)", hint: "Pick an option, edit, approve", you: true },
     { id: "to_record",     name: "To record",     color: "var(--record)",       hint: "Record it, then add the video link", you: true },
-    { id: "editing",       name: "Editing",       color: "var(--editing)",      hint: "Cutter edits Reels · Designer builds carousels" },
-    { id: "final_review",  name: "Final review",  color: "var(--finalreview)",  hint: "Check the finished post", you: true },
+    { id: "editing",       name: "Editing",       color: "var(--editing)",      hint: "Click Wake Cutter on a Reel. Carousels wait for Designer" },
+    { id: "final_review",  name: "Final review",  color: "var(--finalreview)",  hint: "Check the video and covers. Not right? Request changes", you: true },
     { id: "ready",         name: "Ready to post", color: "var(--ready)",        hint: "Approved. Post it when you can" },
     { id: "posted",        name: "Posted",        color: "var(--posted)",       hint: "Live on Instagram" },
     { id: "parked",        name: "Parked",        color: "var(--parked)",       hint: "Not now, with a reason" },
@@ -291,7 +295,7 @@
   async function mutate(label, fn) {
     if (mode() === "local") {
       fn(board); board.updated = new Date().toISOString();
-      safeSet(LOCAL_BOARD_KEY, JSON.stringify(board)); render(); return;
+      safeSet(LOCAL_BOARD_KEY, JSON.stringify(board)); render(); return true;
     }
     const preview = structuredClone(board); fn(preview); board = preview; render();
     if (saving) await waitForSave();
@@ -302,11 +306,11 @@
         fn(fresh.board); fresh.board.updated = new Date().toISOString();
         try {
           await api.write(fresh.board, fresh.sha, `Board: ${label}`);
-          board = fresh.board; render(); setStatus("ok", "Saved"); return;
+          board = fresh.board; render(); setStatus("ok", "Saved"); return true;
         } catch (e) { if (!e.conflict) throw e; }
       }
       throw new Error("Someone else was saving at the same time. Press Refresh and try again.");
-    } catch (e) { setStatus("err", "Save failed"); toast(e.message); }
+    } catch (e) { setStatus("err", "Save failed"); toast(e.message); return false; }
     finally { saving = false; }
   }
   const waitForSave = () => new Promise(r => { const t = setInterval(() => { if (!saving) { clearInterval(t); r(); } }, 120); });
@@ -346,6 +350,7 @@
         el("h2", {}, col.name), el("span", { class: "count" }, String(cards.length)),
         col.you ? el("span", { class: "you" }, "Your turn") : "",
         el("span", { class: "hint" }, col.hint));
+      if (col.id === "ideas") head.append(scoutButton());
       const body = el("div", { class: "col-body" });
       if (!cards.length) body.append(el("div", { class: "empty" }, "Nothing here yet"));
       cards.forEach(c => body.append(cardEl(c, col)));
@@ -382,13 +387,106 @@
       c.hook ? el("div", { class: "angle" }, `Hook: ${c.hook}`) : (c.angle ? el("div", { class: "angle" }, c.angle) : ""),
       el("div", { class: "foot" },
         el("span", {}, c.sources[0] ? domain(c.sources[0].url) : `by ${who(c.added_by)}`),
-        el("span", {}, shortDate(c.updated || c.created))));
+        el("span", {}, shortDate(c.updated || c.created))),
+      cardButton(c));
     node.addEventListener("click", () => openCard(c.id));
     node.addEventListener("keydown", e => { if (e.key === "Enter") openCard(c.id); });
     node.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", c.id); e.dataTransfer.effectAllowed = "move"; node.classList.add("dragging"); });
     node.addEventListener("dragend", () => node.classList.remove("dragging"));
     return node;
   }
+
+  // ---------- Wake buttons ----------
+  // A card button marks that one card (card.wake), then starts a small GitHub job that wakes the agent.
+  // The agent only works on cards marked this way.
+  const WAKE_FOR = { scripting: "scribe", editing: "cutter" };
+  const MIN = 60e3;
+  const age = iso => Date.now() - new Date(iso || 0).getTime();
+  const wakeState = c => {
+    if (c.claimed_by && c.claimed_at && age(c.claimed_at) < 120 * MIN) return "working";
+    if (!c.wake || c.wake.done) return "idle";
+    return age(c.wake.at) < 15 * MIN ? "waking" : "stale";
+  };
+  const isBusy = c => ["working", "waking"].includes(wakeState(c));
+
+  function wakeBtn(label, onClick, opts = {}) {
+    const b = el("button", { class: "wake" + (opts.ghost ? " ghost" : ""), type: "button", disabled: !!opts.off, title: opts.title }, label);
+    b.addEventListener("click", e => { e.stopPropagation(); if (!opts.off) { b.disabled = true; onClick(); } });
+    b.addEventListener("keydown", e => e.stopPropagation());
+    return b;
+  }
+
+  function cardButton(c) {
+    if (c.column === "final_review" && c.media && c.media.status === "ready")
+      return wakeBtn("Request changes", () => { render(); openCard(c.id, { moveTo: "editing" }); }, { ghost: true });
+    const agent = WAKE_FOR[c.column];
+    if (!agent || c.added_by === "setup") return "";
+    if (agent === "cutter" && c.format === "carousel") return wakeBtn("Designer isn't built yet", null, { off: true });
+    const name = WHO[agent], st = wakeState(c);
+    if (st === "working") return wakeBtn(`${who(c.claimed_by)} is working on it…`, null, { off: true });
+    if (st === "waking") return wakeBtn(`Waking ${name}…`, null, { off: true });
+    if (agent === "cutter" && !c.raw_video_url) return wakeBtn("Add the video link first", null, { off: true });
+    if (agent === "cutter" && board.cards.some(x => x.id !== c.id && x.column === "editing" && isBusy(x)))
+      return wakeBtn("Cutter is busy with another video", null, { off: true });
+    const redo = agent === "cutter" ? openReq(c.edit_request) : openReq(c.rewrite_request);
+    const label = st === "stale" ? `${name} didn't start. Wake again` : redo ? `Wake ${name} to ${agent === "cutter" ? "re-edit" : "rewrite"} this` : `Wake ${name}`;
+    return wakeBtn(label, () => wakeCard(c.id, agent));
+  }
+
+  function scoutButton() {
+    if (board.scout_wake_at && age(board.scout_wake_at) < 15 * MIN) return wakeBtn("Scout is on it…", null, { off: true });
+    return wakeBtn("Wake Scout", wakeScout, { title: "Scout adds at most 12 ideas a week, including his Wednesday run" });
+  }
+
+  const actionsUrl = p => `https://api.github.com/repos/${encodeURIComponent(settings.owner)}/${encodeURIComponent(settings.repo)}/actions/workflows/wake.yml/${p}`;
+
+  async function startAgent(agent) {
+    const from = Date.now() - 20e3; // small allowance for clock differences
+    const res = await fetch(actionsUrl("dispatches"), { method: "POST", headers: { ...api.headers(), "Content-Type": "application/json" }, body: JSON.stringify({ ref: settings.branch, inputs: { agent } }) });
+    if (res.status === 403 || res.status === 404) throw new Error("Your GitHub token can't press this button yet. Give it \"Actions: Read and write\".");
+    if (!res.ok) throw new Error(`GitHub couldn't start the wake job (${res.status}). Try again.`);
+    // Watch the small job for up to a minute, so a missing or wrong key shows up here.
+    for (let i = 0; i < 12; i++) {
+      await new Promise(r => setTimeout(r, 5000));
+      const r = await fetch(actionsUrl(`runs?event=workflow_dispatch&per_page=5&t=${Date.now()}`), { headers: api.headers(), cache: "no-store" }).catch(() => null);
+      if (!r || !r.ok) continue;
+      const run = ((await r.json()).workflow_runs || []).find(x => x.display_title === `Wake ${agent}` && new Date(x.created_at).getTime() >= from);
+      if (!run || run.status !== "completed") continue;
+      if (run.conclusion === "success") return;
+      throw new Error(`${WHO[agent]} didn't start. Check the WAKE_${agent.toUpperCase()} key in GitHub.`);
+    }
+  }
+
+  async function wakeCard(id, agent) {
+    if (mode() !== "github") { toast("Demo mode: connect your GitHub token in Settings first."); render(); return; }
+    const c = findCard(board, id), at = new Date().toISOString();
+    const saved = await mutate(`wake ${WHO[agent]} for "${(c.title || id).slice(0, 50)}"`, b => {
+      const x = findCard(b, id); if (!x || WAKE_FOR[x.column] !== agent || isBusy(x)) return;
+      x.wake = { agent, at, done: false }; delete x.needs_you; stamp(x, `woke ${WHO[agent]}`);
+    });
+    if (!saved) { load(); return; }
+    const now = findCard(board, id);
+    if (!now || !now.wake || now.wake.at !== at) { toast("This card is already being worked on."); return; }
+    try { await startAgent(agent); toast(`${WHO[agent]} is awake and will pick up this card.`); }
+    catch (e) {
+      await mutate(`${WHO[agent]} didn't start`, b => { const x = findCard(b, id); if (x && x.wake && x.wake.at === at) delete x.wake; });
+      toast(e.message);
+    }
+  }
+
+  async function wakeScout() {
+    if (mode() !== "github") { toast("Demo mode: connect your GitHub token in Settings first."); render(); return; }
+    const at = new Date().toISOString();
+    if (!await mutate("wake Scout", b => { b.scout_wake_at = at; })) { load(); return; }
+    try { await startAgent("scout"); toast("Scout is awake. New ideas land here in a few minutes."); }
+    catch (e) { await mutate("Scout didn't start", b => { if (b.scout_wake_at === at) delete b.scout_wake_at; }); toast(e.message); }
+  }
+
+  // While an agent is waking or working, check for news every 45 seconds.
+  setInterval(() => {
+    if (mode() !== "github" || saving || document.hidden || overlay.classList.contains("open")) return;
+    if (board.cards.some(isBusy) || age(board.scout_wake_at) < 15 * MIN) load();
+  }, 45e3);
 
   function wireDrop(colEl) {
     colEl.addEventListener("dragover", e => { e.preventDefault(); colEl.classList.add("drop"); });
@@ -412,6 +510,7 @@
     x.column = to;
     if (to === "to_record" && !x.script_approved_on) x.script_approved_on = new Date().toISOString();
     if ((to === "ready" || to === "posted") && !x.approved_on) x.approved_on = new Date().toISOString();
+    delete x.wake;
     if (wasReady && to !== "ready" && to !== "posted") delete x.approved_on;
     if (to === "posted" && !x.posted_on) x.posted_on = today();
     stamp(x, `moved to ${COL[to].name}`);
@@ -536,6 +635,8 @@
         m.drive_url ? el("a", { href: m.drive_url, target: "_blank", rel: "noopener noreferrer" }, isCarousel ? "Open the slides" : "Open the video") : "",
         m.made_at ? el("span", { class: "note", style: "margin:0" }, `Made ${shortDate(m.made_at)}`) : "");
       parts.push(section(isCarousel ? "Finished slides" : "Finished video", box));
+      if (m.local_path) parts.push(el("div", { class: "note" }, `Video on your computer: ${m.local_path}`));
+      if (Array.isArray(m.covers) && m.covers.length) parts.push(section("Cover options (same folder)", el("ul", {}, ...m.covers.map(f => el("li", {}, f)))));
       if (m.why) parts.push(el("div", { class: "note" }, m.why));
     }
 
@@ -562,7 +663,7 @@
     parts.push(rewriteSec);
     if (openReq(c.rewrite_request)) parts.push(section("Rewrite requested", el("p", {}, `${c.rewrite_request.note} · ${shortDate(c.rewrite_request.at)}`)));
 
-    const redoBox = el("textarea", { placeholder: isCarousel ? "What should Designer fix? e.g. text too small on slide 3" : "What should Cutter fix? e.g. captions too fast, cut the second retake at 0:21" });
+    const redoBox = el("textarea", { placeholder: isCarousel ? "What should Designer fix? e.g. text too small on slide 3" : "What should Cutter fix? List every change with its time, e.g.\n0:12 make the heading bigger\n0:21 cut the second retake\nCover B: use a different photo" });
     const redoSec = section(isCarousel ? "What should Designer fix?" : "What should Cutter fix?", redoBox);
     parts.push(redoSec);
     if (openReq(c.edit_request)) parts.push(section("Redo requested", el("p", {}, `${c.edit_request.note} · ${shortDate(c.edit_request.at)}`)));
@@ -725,7 +826,7 @@
       el("div", { class: "meta" }, "Connect the board to your GitHub repo so your moves save and the agents see them."),
       el("div", { class: "grid2" }, section("GitHub username", owner), section("Repo name", repo)),
       section("Branch", branch), section("GitHub token", token),
-      el("div", { class: "note" }, "Use a fine-grained token with access to this one repo only, and \"Contents: Read and write\" permission. It's stored only in this browser on this device, never in the repo."),
+      el("div", { class: "note" }, "Use a fine-grained token with access to this one repo only, plus \"Contents: Read and write\" and \"Actions: Read and write\" permissions (Actions is for the Wake buttons). It's stored only in this browser on this device, never in the repo."),
       el("div", { class: "actions" }, forget, el("span", { class: "spacer" }), cancel, save));
   }
   document.getElementById("btnRefresh").addEventListener("click", load);
