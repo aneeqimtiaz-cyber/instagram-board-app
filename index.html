@@ -192,9 +192,9 @@
   const COLUMNS = [
     { id: "ideas",         name: "Ideas",         color: "var(--ideas)",        hint: "From Scout and you" },
     { id: "scripting",     name: "Scripting",     color: "var(--scripting)",    hint: "Drag an idea here, then wake Scribe on the card" },
-    { id: "script_review", name: "Script review", color: "var(--scriptreview)", hint: "Pick an option, edit, approve", you: true },
-    { id: "to_record",     name: "To record",     color: "var(--record)",       hint: "Record it, add the folder name, move to Editing", you: true },
-    { id: "editing",       name: "Editing",       color: "var(--editing)",      hint: "Click Wake Cutter on a Reel. Carousels wait for Designer" },
+    { id: "script_review", name: "Script review", color: "var(--scriptreview)", hint: "Pick an option and save it. Reels go to To record, carousels go straight to Editing & design", you: true },
+    { id: "to_record",     name: "To record",     color: "var(--record)",       hint: "Reels only. Record it, add the folder name, move to Editing & design", you: true },
+    { id: "editing",       name: "Editing & design", color: "var(--editing)",   hint: "Reels: click Wake Cutter. Carousels: Designer makes the slides here" },
     { id: "final_review",  name: "Final review",  color: "var(--finalreview)",  hint: "Check the video and covers. Not right? Request changes", you: true },
     { id: "ready",         name: "Ready to post", color: "var(--ready)",        hint: "Approved. Post it when you can" },
     { id: "posted",        name: "Posted",        color: "var(--posted)",       hint: "Live on Instagram" },
@@ -431,7 +431,7 @@
       return wakeBtn("Request changes", () => { render(); openCard(c.id, { moveTo: "editing" }); }, { ghost: true });
     const agent = WAKE_FOR[c.column];
     if (!agent || c.added_by === "setup") return "";
-    if (agent === "cutter" && c.format === "carousel") return wakeBtn("Designer isn't built yet", null, { off: true });
+    if (agent === "cutter" && c.format === "carousel") return wakeBtn("Waiting for Designer (coming soon)", null, { off: true });
     const name = WHO[agent], st = wakeState(c);
     if (st === "working") return wakeBtn(`${who(c.claimed_by)} is working on it…`, null, { off: true });
     if (st === "waking") return wakeBtn(`Now click "Run now" in Claude ↗`, () => { window.open(taskUrl(agent), "_blank"); render(); }, { ghost: true, title: `Opens ${name}'s page in Claude` });
