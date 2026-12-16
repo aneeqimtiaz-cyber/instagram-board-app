@@ -193,7 +193,7 @@
     { id: "ideas",         name: "Ideas",         color: "var(--ideas)",        hint: "From Scout and you" },
     { id: "scripting",     name: "Scripting",     color: "var(--scripting)",    hint: "Drag an idea here, then wake Scribe on the card" },
     { id: "script_review", name: "Script review", color: "var(--scriptreview)", hint: "Pick an option, edit, approve", you: true },
-    { id: "to_record",     name: "To record",     color: "var(--record)",       hint: "Record it, then add the video link", you: true },
+    { id: "to_record",     name: "To record",     color: "var(--record)",       hint: "Record it, put the video in its folder, move to Editing", you: true },
     { id: "editing",       name: "Editing",       color: "var(--editing)",      hint: "Click Wake Cutter on a Reel. Carousels wait for Designer" },
     { id: "final_review",  name: "Final review",  color: "var(--finalreview)",  hint: "Check the video and covers. Not right? Request changes", you: true },
     { id: "ready",         name: "Ready to post", color: "var(--ready)",        hint: "Approved. Post it when you can" },
@@ -411,6 +411,9 @@
   };
   const isBusy = c => ["working", "waking"].includes(wakeState(c));
 
+  // The folder on Aneeq's computer for this card's video: the first part of the title, without symbols.
+  const folderFor = c => c.video_folder || (c.title || "").split(/[.:!?]/)[0].replace(/[^\p{L}\p{N} _-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60).trim() || c.id;
+
   function wakeBtn(label, onClick, opts = {}) {
     const b = el("button", { class: "wake" + (opts.ghost ? " ghost" : ""), type: "button", disabled: !!opts.off, title: opts.title }, label);
     b.addEventListener("click", e => { e.stopPropagation(); if (!opts.off) { b.disabled = true; onClick(); } });
@@ -427,7 +430,6 @@
     const name = WHO[agent], st = wakeState(c);
     if (st === "working") return wakeBtn(`${who(c.claimed_by)} is working on it…`, null, { off: true });
     if (st === "waking") return wakeBtn(`Now click "Run now" in Claude ↗`, () => { window.open(taskUrl(agent), "_blank"); render(); }, { ghost: true, title: `Opens ${name}'s page in Claude` });
-    if (agent === "cutter" && !c.raw_video_url) return wakeBtn("Add the video link first", null, { off: true });
     if (agent === "cutter" && board.cards.some(x => x.id !== c.id && x.column === "editing" && isBusy(x)))
       return wakeBtn("Cutter is busy with another video", null, { off: true });
     const redo = agent === "cutter" ? openReq(c.edit_request) : openReq(c.rewrite_request);
@@ -446,7 +448,7 @@
     const c = findCard(board, id), at = new Date().toISOString();
     const saved = await mutate(`wake ${WHO[agent]} for "${(c.title || id).slice(0, 50)}"`, b => {
       const x = findCard(b, id); if (!x || WAKE_FOR[x.column] !== agent || isBusy(x)) return;
-      x.wake = { agent, at, done: false }; delete x.needs_you; stamp(x, `woke ${WHO[agent]}`);
+      x.wake = { agent, at, done: false }; if (agent === "cutter") x.video_folder = folderFor(x); delete x.needs_you; stamp(x, `woke ${WHO[agent]}`);
     });
     const now = saved && findCard(board, id);
     if (!now || !now.wake || now.wake.at !== at) {
@@ -479,7 +481,6 @@
   const needsAngleNote = (c, to, notesVal) => to === "scripting" && c.column === "ideas" && !String(notesVal ?? c.notes ?? "").trim();
   const needsRewriteNote = (c, to) => to === "scripting" && c.column !== "scripting" && c.options.length > 0;
   const needsRedoNote = (c, to) => to === "editing" && (c.column === "final_review" || c.column === "ready") && c.media && c.media.status === "ready";
-  const needsVideoLink = (c, to, link) => to === "editing" && c.format === "reel" && !(link || c.raw_video_url);
 
   function applyMove(x, to) {
     const wasReady = x.column === "ready" || x.column === "posted";
@@ -496,7 +497,7 @@
     const c = findCard(board, id); if (!c || c.column === to) return;
     if (to === "parked") { openCard(id, { moveTo: "parked" }); return; }
     if (needsAngleNote(c, to)) { openCard(id, { moveTo: to }); toast("Add your notes first: which angle (or two) Scribe should write."); return; }
-    if (needsRewriteNote(c, to) || needsRedoNote(c, to) || needsVideoLink(c, to)) { openCard(id, { moveTo: to }); return; }
+    if (needsRewriteNote(c, to) || needsRedoNote(c, to)) { openCard(id, { moveTo: to }); return; }
     mutate(`move "${(c.title || id).slice(0, 50)}" to ${COL[to].name}`, b => { const x = findCard(b, id); if (x) applyMove(x, to); });
   }
 
@@ -592,15 +593,17 @@
     }
 
     // Raw recording link (Reels only)
-    let videoBox = null, videoSec = null;
+    let videoSec = null;
     if (!isCarousel) {
-      videoBox = el("input", { type: "url", placeholder: "Google Drive link to your raw recording" });
-      videoBox.value = c.raw_video_url || "";
-      videoSec = section("Raw recording", videoBox);
-      videoSec.append(el("div", { class: "note" }, "Upload the raw video to the \"Instagram Content\" Drive folder, paste the link, then move the card to Editing."));
+      const folder = folderFor(c);
+      const copyFolder = el("button", { class: "small" }, "Copy folder name");
+      copyFolder.addEventListener("click", () => copy(folder, copyFolder));
+      videoSec = section("Your video: put it in this folder on your computer", el("div", { class: "media" },
+        el("span", {}, "Desktop / Instagram Content / ", el("strong", {}, folder)), copyFolder));
+      videoSec.append(el("div", { class: "note" }, "Add the raw video. You can add a cover photo too, with \"cover\" in its name. Then move this card to Editing and click Wake Cutter."));
       parts.push(videoSec);
     }
-    const videoAlwaysShown = ["to_record", "editing", "final_review", "ready", "posted"].includes(c.column) || !!c.raw_video_url;
+    const videoAlwaysShown = ["to_record", "editing", "final_review", "ready", "posted"].includes(c.column);
 
     // Finished post from Cutter or Designer
     if (c.media) {
@@ -645,8 +648,8 @@
     if (openReq(c.edit_request)) parts.push(section("Redo requested", el("p", {}, `${c.edit_request.note} · ${shortDate(c.edit_request.at)}`)));
 
     // Unsaved typing is kept in this browser until you click Save.
-    const fields = { promptfb: promptFbBox, final: finalBox, caption: captionBox, notes, rewrite: rewriteBox, redo: redoBox, video: videoBox, ctaKey, ctaGives };
-    const saved = { final: c.final_script || "", caption: c.caption_final || c.caption || "", notes: c.notes || "", rewrite: "", redo: "", video: c.raw_video_url || "", ctaKey: c.cta_keyword || "", ctaGives: c.cta_gives || "" };
+    const fields = { promptfb: promptFbBox, final: finalBox, caption: captionBox, notes, rewrite: rewriteBox, redo: redoBox, ctaKey, ctaGives };
+    const saved = { final: c.final_script || "", caption: c.caption_final || c.caption || "", notes: c.notes || "", rewrite: "", redo: "", ctaKey: c.cta_keyword || "", ctaGives: c.cta_gives || "" };
     const draft = loadDraft(id);
     if (draft) {
       let restored = false;
@@ -684,20 +687,16 @@
     save.addEventListener("click", () => {
       const pfb = promptFbBox ? promptFbBox.value.trim() : "";
       const to = pfb ? "scripting" : moveSel.value;
-      const link = videoBox ? videoBox.value.trim() : "";
       if (to === "parked" && !parkBox.value.trim()) { parkBox.focus(); toast("Add a short reason so the agents can learn from it."); return; }
       if (needsAngleNote(c, to, notes.value)) { notes.focus(); toast("Add your notes first: which angle (or two) Scribe should write."); return; }
       if (!pfb && needsRewriteNote(c, to) && !rewriteBox.value.trim()) { rewriteBox.focus(); toast("Tell Scribe what to change, so he can rewrite it."); return; }
       if (needsRedoNote(c, to) && !redoBox.value.trim()) { redoBox.focus(); toast("Say what to fix, so it can be redone."); return; }
-      if (needsVideoLink(c, to, link)) { if (videoBox) videoBox.focus(); toast("Add the link to your raw recording first."); return; }
-      if (link && !/^https?:\/\//i.test(link)) { videoBox.focus(); toast("The video link should start with https://"); return; }
       const label = to !== c.column ? `move "${(c.title || id).slice(0, 50)}" to ${COL[to].name}` : `update "${(c.title || id).slice(0, 50)}"`;
       mutate(label, b => {
         const x = findCard(b, id); if (!x) return;
         x.notes = notes.value;
         if (finalBox && finalBox.value !== (x.final_script || "")) { x.final_script = finalBox.value; x.final_script_at = new Date().toISOString(); stamp(x, "edited final script"); }
         if (captionBox && captionBox.value !== (x.caption_final || x.caption || "")) { x.caption_final = captionBox.value; stamp(x, "edited caption"); }
-        if (videoBox && link !== (x.raw_video_url || "")) { x.raw_video_url = link; stamp(x, "added raw video link"); }
         const k = ctaKey.value.trim().toUpperCase(), g = ctaGives.value.trim();
         if (k !== (x.cta_keyword || "") || g !== (x.cta_gives || "")) { x.cta_keyword = k; x.cta_gives = g; stamp(x, k ? `set call to action: comment ${k}` : "cleared call to action"); }
         if (to === "parked" || x.column === "parked") x.park_reason = parkBox.value;
@@ -721,7 +720,6 @@
     if (opts.moveTo === "parked") parkBox.focus();
     else if (needsRewriteNote(c, opts.moveTo)) rewriteBox.focus();
     else if (needsRedoNote(c, opts.moveTo)) redoBox.focus();
-    else if (videoBox && opts.moveTo === "editing") videoBox.focus();
   }
 
   const section = (title, body) => el("section", {}, el("label", {}, title), body);
