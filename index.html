@@ -370,10 +370,12 @@
 
   function cardEl(c, col) {
     const tags = el("div", { class: "row" });
-    // Only these four tags on a card (Aneeq, Dec 17). Everything else shows when the card is opened.
+    // Only these six tags on a card (Aneeq, Dec 17). Everything else shows when the card is opened.
+    if (c.needs_you || (c.media && c.media.status === "needs_you")) tags.append(el("span", { class: "tag stale" }, "Needs you"));
     if (c.format) tags.append(el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format));
     if (needsPrompt(c)) tags.append(el("span", { class: "tag prompt" }, "Prompt needed"));
     if (c.final_script && c.final_script.trim() && c.final_script_at) tags.append(el("span", { class: "tag final" }, "Final script ✓"));
+    if (c.suggestion) tags.append(el("span", { class: "tag busy" }, "Your call"));
     if (c.series) tags.append(el("span", { class: "tag series" }, "Series: " + c.series));
     const node = el("article", { class: "card", draggable: "true", "data-id": c.id, style: `--c:${col.color}`, tabindex: "0" },
       tags,
