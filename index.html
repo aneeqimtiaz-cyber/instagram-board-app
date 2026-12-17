@@ -194,8 +194,8 @@
     { id: "scripting",     name: "Scripting",     color: "var(--scripting)",    hint: "Drag an idea here, then wake Scribe on the card" },
     { id: "script_review", name: "Script review", color: "var(--scriptreview)", hint: "Pick an option and save it. Reels go to To record, carousels go straight to Editing & design", you: true },
     { id: "to_record",     name: "To record",     color: "var(--record)",       hint: "Reels only. Record it, add the folder name, move to Editing & design", you: true },
-    { id: "editing",       name: "Editing & design", color: "var(--editing)",   hint: "Reels: click Wake Cutter. Carousels: Designer makes the slides here" },
-    { id: "final_review",  name: "Final review",  color: "var(--finalreview)",  hint: "Check the video and covers. Not right? Request changes", you: true },
+    { id: "editing",       name: "Editing & design", color: "var(--editing)",   hint: "Reels: click Wake Cutter. Carousels: click Wake Designer" },
+    { id: "final_review",  name: "Final review",  color: "var(--finalreview)",  hint: "Check the video or slides and the covers. Not right? Request changes", you: true },
     { id: "ready",         name: "Ready to post", color: "var(--ready)",        hint: "Approved. Post it when you can" },
     { id: "posted",        name: "Posted",        color: "var(--posted)",       hint: "Live on Instagram" },
     { id: "parked",        name: "Parked",        color: "var(--parked)",       hint: "Not now, with a reason" },
@@ -395,9 +395,9 @@
   // ---------- Wake buttons ----------
   // A card button marks that one card (card.wake), then opens the agent's page in Claude, where Aneeq clicks "Run now".
   // The agent only works on cards marked this way. (Claude has no way to start these tasks from outside: tested 2026-12-15.)
-  const TASK = { scout: "trig_01FB4GaZGvYYfzL27vqAxD6r", scribe: "trig_01TDVVGsycu2Pt6VakuGQ2EN", cutter: "trig_017tc1St386oFMwNAk6zwT51" };
+  const TASK = { scout: "trig_01FB4GaZGvYYfzL27vqAxD6r", scribe: "trig_01TDVVGsycu2Pt6VakuGQ2EN", cutter: "trig_017tc1St386oFMwNAk6zwT51", designer: "trig_015mZJduj13hs1MyDfKWG5gW" };
   const taskUrl = agent => "https://claude.ai/scheduled-task/" + TASK[agent];
-  const WAKE_FOR = { scripting: "scribe", editing: "cutter" };
+  const agentFor = c => c.column === "scripting" ? "scribe" : c.column === "editing" ? (c.format === "carousel" ? "designer" : "cutter") : null;
   const MIN = 60e3;
   const age = iso => Date.now() - new Date(iso || 0).getTime();
   const wakeState = c => {
@@ -420,16 +420,15 @@
   function cardButton(c) {
     if (c.column === "final_review" && c.media && c.media.status === "ready")
       return wakeBtn("Request changes", () => { render(); openCard(c.id, { moveTo: "editing" }); }, { ghost: true });
-    const agent = WAKE_FOR[c.column];
+    const agent = agentFor(c);
     if (!agent || c.added_by === "setup") return "";
-    if (agent === "cutter" && c.format === "carousel") return wakeBtn("Waiting for Designer (coming soon)", null, { off: true });
     const name = WHO[agent], st = wakeState(c);
     if (st === "working") return wakeBtn(`${who(c.claimed_by)} is working on it…`, null, { off: true });
     if (st === "waking") return wakeBtn(`Now click "Run now" in Claude ↗`, () => { window.open(taskUrl(agent), "_blank"); render(); }, { ghost: true, title: `Opens ${name}'s page in Claude` });
-    if (agent === "cutter" && board.cards.some(x => x.id !== c.id && x.column === "editing" && isBusy(x)))
-      return wakeBtn("Cutter is busy with another video", null, { off: true });
-    const redo = agent === "cutter" ? openReq(c.edit_request) : openReq(c.rewrite_request);
-    const label = st === "stale" ? `${name} didn't start. Wake again` : redo ? `Wake ${name} to ${agent === "cutter" ? "re-edit" : "rewrite"} this` : `Wake ${name}`;
+    if (c.column === "editing" && board.cards.some(x => x.id !== c.id && agentFor(x) === agent && x.column === "editing" && isBusy(x)))
+      return wakeBtn(`${name} is busy with another ${agent === "designer" ? "carousel" : "video"}`, null, { off: true });
+    const redo = agent !== "scribe" ? openReq(c.edit_request) : openReq(c.rewrite_request);
+    const label = st === "stale" ? `${name} didn't start. Wake again` : redo ? `Wake ${name} to ${agent === "cutter" ? "re-edit" : agent === "designer" ? "redo" : "rewrite"} this` : `Wake ${name}`;
     return wakeBtn(label, () => wakeCard(c.id, agent));
   }
 
@@ -443,8 +442,8 @@
     const tab = window.open("", "_blank"); // must open during the click, or the browser blocks it
     const c = findCard(board, id), at = new Date().toISOString();
     const saved = await mutate(`wake ${WHO[agent]} for "${(c.title || id).slice(0, 50)}"`, b => {
-      const x = findCard(b, id); if (!x || WAKE_FOR[x.column] !== agent || isBusy(x)) return;
-      x.wake = { agent, at, done: false }; if (agent === "cutter") x.video_folder = folderFor(x); delete x.needs_you; stamp(x, `woke ${WHO[agent]}`);
+      const x = findCard(b, id); if (!x || agentFor(x) !== agent || isBusy(x)) return;
+      x.wake = { agent, at, done: false }; if (agent !== "scribe") x.video_folder = folderFor(x); delete x.needs_you; stamp(x, `woke ${WHO[agent]}`);
     });
     const now = saved && findCard(board, id);
     if (!now || !now.wake || now.wake.at !== at) {
@@ -614,7 +613,7 @@
         m.drive_url ? el("a", { href: m.drive_url, target: "_blank", rel: "noopener noreferrer" }, isCarousel ? "Open the slides" : "Open the video") : "",
         m.made_at ? el("span", { class: "note", style: "margin:0" }, `Made ${shortDate(m.made_at)}`) : "");
       parts.push(section(isCarousel ? "Finished slides" : "Finished video", box));
-      if (m.local_path) parts.push(el("div", { class: "note" }, `Video on your computer: ${m.local_path}`));
+      if (m.local_path) parts.push(el("div", { class: "note" }, `${isCarousel ? "Slides" : "Video"} on your computer: ${m.local_path}`));
       if (Array.isArray(m.covers) && m.covers.length) parts.push(section("Cover options (same folder)", el("ul", {}, ...m.covers.map(f => el("li", {}, f)))));
       if (m.why) parts.push(el("div", { class: "note" }, m.why));
     }
