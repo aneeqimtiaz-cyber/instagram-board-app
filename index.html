@@ -370,22 +370,11 @@
 
   function cardEl(c, col) {
     const tags = el("div", { class: "row" });
-    if (c.format) tags.append(el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format), carouselTag(c));
+    // Only these four tags on a card (Aneeq, Dec 17). Everything else shows when the card is opened.
+    if (c.format) tags.append(el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format));
+    if (needsPrompt(c)) tags.append(el("span", { class: "tag prompt" }, "Prompt needed"));
+    if (c.final_script && c.final_script.trim() && c.final_script_at) tags.append(el("span", { class: "tag final" }, "Final script ✓"));
     if (c.series) tags.append(el("span", { class: "tag series" }, "Series: " + c.series));
-    if (needsPrompt(c)) tags.append(el("span", { class: "tag prompt" }, "Needs your prompt"));
-    if (c.buyer) tags.append(el("span", { class: "tag" }, BUYER_LABEL[c.buyer] || c.buyer));
-    if (c.suggestion) tags.append(el("span", { class: "tag busy" }, "Your call"));
-    if (typeof c.score === "number") tags.append(el("span", { class: "tag score" }, `Score ${c.score}/10`));
-    if (c.options.length) tags.append(el("span", { class: "tag" }, `${c.options.length} options`));
-    if (c.final_script && c.final_script.trim()) tags.append(el("span", { class: "tag final" }, "Final script ✓"));
-    if (c.media && c.media.status === "ready") tags.append(el("span", { class: "tag final" }, c.format === "carousel" ? "Slides ready" : "Video ready"));
-    if (openReq(c.rewrite_request)) tags.append(el("span", { class: "tag busy" }, c.rewrite_request.target === "prompt" ? "Prompt rewrite requested" : "Rewrite requested"));
-    if (openReq(c.edit_request)) tags.append(el("span", { class: "tag busy" }, "Redo requested"));
-    if (c.cta_keyword) tags.append(el("span", { class: "tag me" }, `CTA: ${c.cta_keyword}`));
-    if (c.added_by === "me") tags.append(el("span", { class: "tag me" }, "Added by me"));
-    if (c.claimed_by && c.claimed_at && (Date.now() - new Date(c.claimed_at)) < 2 * 3600e3) tags.append(el("span", { class: "tag busy" }, `${who(c.claimed_by)} is working on it`));
-    if (c.needs_you) tags.append(el("span", { class: "tag stale" }, "Needs you"));
-    if (isExpired(c)) tags.append(el("span", { class: "tag stale" }, "Expired"));
     const node = el("article", { class: "card", draggable: "true", "data-id": c.id, style: `--c:${col.color}`, tabindex: "0" },
       tags,
       el("p", { class: "title" }, c.title || "(untitled)"),
@@ -528,9 +517,10 @@
     const meta = el("div", { class: "meta" },
       c.format ? el("span", { class: "tag " + c.format }, FORMAT_LABEL[c.format] || c.format) : "",
       carouselTag(c),
+      isExpired(c) ? el("span", { class: "tag stale" }, "Expired") : "",
       c.belief ? el("span", { class: "tag" }, `Belief ${c.belief}`) : "",
       c.series ? el("span", { class: "tag series" }, "Series: " + c.series) : "",
-      needsPrompt(c) ? el("span", { class: "tag prompt" }, "Needs your prompt") : "",
+      needsPrompt(c) ? el("span", { class: "tag prompt" }, "Prompt needed") : "",
       c.buyer ? el("span", { class: "tag" }, BUYER_LABEL[c.buyer] || c.buyer) : "",
       el("span", {}, `Added by ${who(c.added_by)} · ${shortDate(c.created)}`),
       c.posted_on ? el("span", {}, `· Posted ${c.posted_on}`) : "");
