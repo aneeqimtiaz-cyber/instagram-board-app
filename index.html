@@ -631,6 +631,15 @@
     notes.value = c.notes || "";
     parts.push(section("Your notes", notes));
 
+    // Director's Box: Aneeq's direction for Cutter (Reels) or Designer (carousels). Blank = they decide.
+    const directorBox = el("textarea", { placeholder: isCarousel
+      ? "Optional. Directions for Designer, e.g.\nUse refs/before.png on slide 3\nKeep slide 5 plain, no drawing"
+      : "Optional. Directions for Cutter, e.g.\nUse refs/plain-request.png when I say \"it could be anyone's\"\nUse refs/skill-reply.png when I say \"now it sounds like me\"" });
+    directorBox.value = c.director_box || "";
+    const directorSec = section(`Director's Box (for ${isCarousel ? "Designer" : "Cutter"})`, directorBox);
+    directorSec.append(el("div", { class: "note" }, `Put screenshots in a "refs" folder inside this card's folder in Desktop / Instagram Content, and name them here. Leave it blank and ${isCarousel ? "Designer" : "Cutter"} decides on its own.`));
+    parts.push(directorSec);
+
     const parkBox = el("textarea", { placeholder: "Why is this parked? e.g. weak hook, not my take, too salesy" });
     parkBox.value = c.park_reason || "";
     const parkSec = section("Park reason (the agents learn from this)", parkBox);
@@ -647,8 +656,8 @@
     if (openReq(c.edit_request)) parts.push(section("Redo requested", el("p", {}, `${c.edit_request.note} · ${shortDate(c.edit_request.at)}`)));
 
     // Unsaved typing is kept in this browser until you click Save.
-    const fields = { promptfb: promptFbBox, final: finalBox, caption: captionBox, notes, rewrite: rewriteBox, redo: redoBox, folder: folderBox, ctaKey, ctaGives };
-    const saved = { final: c.final_script || "", caption: c.caption_final || c.caption || "", notes: c.notes || "", rewrite: "", redo: "", folder: c.video_folder || "", ctaKey: c.cta_keyword || "", ctaGives: c.cta_gives || "" };
+    const fields = { promptfb: promptFbBox, final: finalBox, caption: captionBox, notes, director: directorBox, rewrite: rewriteBox, redo: redoBox, folder: folderBox, ctaKey, ctaGives };
+    const saved = { final: c.final_script || "", caption: c.caption_final || c.caption || "", notes: c.notes || "", director: c.director_box || "", rewrite: "", redo: "", folder: c.video_folder || "", ctaKey: c.cta_keyword || "", ctaGives: c.cta_gives || "" };
     const draft = loadDraft(id);
     if (draft) {
       let restored = false;
@@ -694,6 +703,8 @@
       mutate(label, b => {
         const x = findCard(b, id); if (!x) return;
         x.notes = notes.value;
+        const db = directorBox.value.trim();
+        if (db !== (x.director_box || "")) { if (db) x.director_box = db; else delete x.director_box; stamp(x, db ? "edited Director's Box" : "cleared Director's Box"); }
         if (finalBox && finalBox.value !== (x.final_script || "")) { x.final_script = finalBox.value; x.final_script_at = new Date().toISOString(); stamp(x, "edited final script"); }
         if (captionBox && captionBox.value !== (x.caption_final || x.caption || "")) { x.caption_final = captionBox.value; stamp(x, "edited caption"); }
         if (folderBox) {
