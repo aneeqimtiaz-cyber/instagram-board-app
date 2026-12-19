@@ -637,7 +637,7 @@
       : "Optional. Directions for Cutter, e.g.\nUse refs/plain-request.png when I say \"it could be anyone's\"\nUse refs/skill-reply.png when I say \"now it sounds like me\"" });
     directorBox.value = c.director_box || "";
     const directorSec = section(`Director's Box (for ${isCarousel ? "Designer" : "Cutter"})`, directorBox);
-    directorSec.append(el("div", { class: "note" }, `Put screenshots in a "refs" folder inside this card's folder in Desktop / Instagram Content, and name them here. Leave it blank and ${isCarousel ? "Designer" : "Cutter"} decides on its own.`));
+    directorSec.append(el("div", { class: "note" }, `Put screenshots in the one shared "refs" folder in Desktop / Instagram Content, and write their exact file names here. Leave it blank and ${isCarousel ? "Designer" : "Cutter"} decides on its own.`));
     parts.push(directorSec);
 
     const parkBox = el("textarea", { placeholder: "Why is this parked? e.g. weak hook, not my take, too salesy" });
